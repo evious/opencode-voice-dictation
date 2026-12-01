@@ -376,6 +376,9 @@ export async function installWhisperCpp(model: string): Promise<{ ok: boolean; m
         await download(WINDOWS_X64_ZIP, zip)
         await extractZip(zip, packageDir())
         rmSync(zip, { force: true })
+        if (!existsSync(binaryPath())) {
+          throw new Error("whisper-server.exe was not found after extracting the Windows archive")
+        }
       } else {
         const tarball = join(rootDir(), "whisper-bin.tar.gz")
         await download(process.arch === "arm64" ? ARM64_TARBALL : X64_TARBALL, tarball)
