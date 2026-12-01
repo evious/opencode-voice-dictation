@@ -5,11 +5,12 @@ import { Plugin, Store } from "@opencode/plugin/gui"
  * Declarations read by the desktop app before either setup runs.
  *
  * Windows uses Win+H, System.Speech, WhisperX, whisper.cpp and Nemotron.
- * Linux uses whisper.cpp or Nemotron natively; the window reads the server
- * capabilities and offers only the engines that exist on each OS.
+ * Linux uses whisper.cpp or Nemotron. macOS uses Nemotron with Metal or CPU.
+ * The window reads the server capabilities and offers only the engines that
+ * exist on each OS.
  */
 export const definition = Plugin.define({
-  os: ["windows", "linux"],
+  os: ["windows", "linux", "macos"],
   stores: {
     prefs: Store.global(
       Schema.Struct({
@@ -247,7 +248,7 @@ export const definition = Plugin.define({
       "read.noVoices": "The system has no voices installed for reading.",
       "speech.section": "Read aloud",
       "speech.engine": "Voice engine",
-      "speech.engine.description": "Edge neural sounds much more natural but needs internet. System uses the installed Windows voices, offline.",
+      "speech.engine.description": "Edge neural sounds much more natural but needs internet. System uses the installed system voices, offline.",
       "speech.engine.edge": "Edge neural (online)",
       "speech.engine.system": "System (offline)",
       "error.edge": "The Edge voice could not be used. Check the connection or switch to the system voice.",

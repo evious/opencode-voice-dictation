@@ -304,6 +304,35 @@ export async function installFfmpeg(): Promise<InstallFfmpegResult> {
     }
   }
 
+  if (process.platform === "darwin") {
+    const current = await detectFfmpeg()
+    if (current.available) return { ok: true, error: "", command: "" }
+
+    const manual = "brew install ffmpeg"
+    const brew = await runCapture("brew", ["--version"])
+    if (brew.code !== 0) {
+      return { ok: false, error: "Homebrew is not installed", command: manual }
+    }
+
+    const result = await runCapture("brew", ["install", "ffmpeg"])
+    if (result.code !== 0) {
+      return {
+        ok: false,
+        error: result.stderr.trim() || result.stdout.trim() || "brew failed to install ffmpeg",
+        command: manual,
+      }
+    }
+
+    const after = await detectFfmpeg()
+    if (after.available) return { ok: true, error: "", command: "" }
+
+    return {
+      ok: false,
+      error: "ffmpeg was installed but is not available yet. Restart OpenCode and try again.",
+      command: manual,
+    }
+  }
+
   if (process.platform !== "linux") {
     return { ok: false, error: "Automatic ffmpeg installation is only available on Windows and Linux", command: manual }
   }

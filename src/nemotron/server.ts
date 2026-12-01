@@ -49,6 +49,10 @@ function dataRoot(): string {
     return process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local")
   }
 
+  if (process.platform === "darwin") {
+    return join(homedir(), "Library", "Application Support")
+  }
+
   return join(homedir(), ".local", "share")
 }
 

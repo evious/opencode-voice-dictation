@@ -51,13 +51,15 @@ export default Plugin.define({
         return { ok: true }
       },
       capabilities: async () => ({
-        platform: process.platform,
+        platform: process.platform === "darwin" ? "macos" : process.platform,
         engines:
           process.platform === "linux"
             ? ["whispercpp", "nemotron"]
             : process.platform === "win32"
               ? ["windows", "system", "whisper", "whispercpp", "nemotron"]
-              : [],
+              : process.platform === "darwin"
+                ? ["nemotron"]
+                : [],
       }),
       edgeVoices: async () => listEdgeVoices(),
       edgeSpeak: async (input) => {

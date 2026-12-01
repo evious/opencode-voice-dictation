@@ -21,14 +21,15 @@ and `auto` language detection.
 
 ## Requirements
 
-- **OpenCode Desktop** on Windows or Linux.
-- **ffmpeg**. The plugin can install it with `winget` on Windows or
-  `pkexec`/`apt-get` on Linux.
+- **OpenCode Desktop** on Windows, Linux or macOS.
+- **ffmpeg**. The plugin can install it with `winget` on Windows,
+  `pkexec`/`apt-get` on Linux, or Homebrew on macOS.
 - **Windows**: Microsoft Visual C++ 2015–2022 Redistributable (x64), version
   14.40 or newer.
-- **Optional GPU**: the npm build uses the **Vulkan** backend when available and
-  falls back to CPU. On Windows, install/update the NVIDIA/AMD/Intel Vulkan
-  driver.
+- **Optional GPU**: the npm build uses the **Vulkan** backend on Windows/Linux
+  and **Metal** on Apple Silicon. If neither is available it falls back to CPU.
+- **macOS**: microphone permission in **System Settings → Privacy & Security →
+  Microphone → OpenCode**. Install ffmpeg with `brew install ffmpeg`.
 - **Internet the first time** to download the GGUF from Hugging Face.
 
 ## Install from Settings
@@ -45,6 +46,7 @@ The model is stored in:
 ```text
 Windows: %LOCALAPPDATA%\opencode-voice-dictation\nemotron\
 Linux:   ~/.local/share/opencode-voice-dictation/nemotron/
+macOS:   ~/Library/Application Support/opencode-voice-dictation/nemotron/
 ```
 
 ## Desktop: live streaming
@@ -67,6 +69,8 @@ choose a larger chunk.
 The TUI uses Nemotron in **batch** mode: `/dictado` records a WAV, transcribes it
 when you stop, and inserts the text. Live partial text in the TUI is a future
 improvement.
+
+> The TUI is currently Windows/Linux-only. macOS support is Desktop-only for now.
 
 Open `/ajustes-voz` → **Motor de dictado** → `Nemotron Streaming (local)` and
 install the model there if needed.

@@ -2,7 +2,8 @@
 
 Guide to the plugin's TUI part (`./tui`). It works on Windows and Linux. On
 Windows dictation can use Win+H or native whisper.cpp; on Linux it uses
-whisper.cpp.
+whisper.cpp. **macOS TUI is not supported yet; use OpenCode Desktop with
+Nemotron Streaming on macOS.**
 
 ## Commands
 

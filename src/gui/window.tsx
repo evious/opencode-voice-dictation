@@ -701,6 +701,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         { id: "nemotron-model", title: t("nemotron.model"), keywords: "nemotron model modelo" },
         { id: "nemotron-language", title: t("nemotron.language"), keywords: "nemotron language idioma" },
         { id: "nemotron-chunk", title: t("nemotron.chunk"), keywords: "nemotron stream chunk latency" },
+        { id: "nemotron-ffmpeg", title: t("whispercpp.ffmpeg"), keywords: "nemotron ffmpeg audio" },
         { id: "nemotron-install", title: t("nemotron.install"), keywords: "nemotron download descargar instalar" },
         { id: "nemotron-test", title: t("nemotron.test"), keywords: "nemotron check comprobar" },
         { id: "rate", title: t("speech.rate"), keywords: "read aloud speed velocidad lectura" },

@@ -28,8 +28,9 @@ and the TUI:
   fallback to system voices when there is no internet.
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
   GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
-- **Windows and Linux**: the app declares `os: ["windows", "linux"]` and only
-  shows the engines available on each system.
+- **Windows, Linux and macOS**: the app declares `os: ["windows", "linux",
+  "macos"]`. macOS currently uses Nemotron Streaming locally; the TUI is still
+  Windows/Linux-only.
 
 > **First run:** after installing, open **Settings → Voice dictation** to choose
 > the engine and download whisper.cpp/ffmpeg if needed. On Windows, Win+H works
@@ -69,6 +70,7 @@ plugin can download the engine, model, and ffmpeg from its own settings.
 | **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
 | **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
 | **Nemotron (Desktop/TUI)** | Settings → Voice dictation → `Nemotron Streaming (local)` → **Download engine**. Desktop shows partial text while you speak; TUI transcribes in batch. |
+| **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Nemotron Streaming (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
 
 **Desktop downloads only when you press the button.** The TUI offers a download
 dialog when you dictate without the engine installed.
@@ -202,9 +204,9 @@ Full guide: [`docs/tui.md`](https://github.com/evious/opencode-voice-dictation/b
 
 ## Compatibility
 
-Tested with OpenCode Desktop **2.2.6** on Windows 11 and Ubuntu 24.04. The GUI
-plugin API is experimental (`gui-experimental`) and may change between OpenCode
-versions.
+Tested with OpenCode Desktop **2.2.6** on Windows 11 and Ubuntu 24.04. macOS is
+covered by the CI build and uses Nemotron locally. The GUI plugin API is
+experimental (`gui-experimental`) and may change between OpenCode versions.
 
 ## How it works
 
@@ -259,6 +261,18 @@ On Linux the flow is different: the window records with `getUserMedia` +
 - `glibc` compatible with the official `whisper.cpp` binary (Ubuntu 22.04+).
 - A microphone the app can access. The first dictation downloads the binary
   (~10 MB) and the model (`base-q5_1`, 57 MB) from Settings.
+
+**macOS**
+
+- OpenCode Desktop on macOS.
+- **ffmpeg**:
+  ```bash
+  brew install ffmpeg
+  ```
+- `Nemotron Streaming (local)` with the model downloaded from Settings.
+- Microphone permission: **System Settings → Privacy & Security → Microphone →
+  OpenCode**.
+- Apple Silicon uses the Metal backend; Intel uses CPU.
 
 Quick check in PowerShell:
 
@@ -341,7 +355,7 @@ not end with a space, a separating space is added (configurable).
 | System.Speech | Windows, offline | Available |
 | Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
 | Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
-| Nemotron Streaming (local) | Windows/Linux, CPU/Vulkan, 496–751 MB model | Optional · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md) |
+| Nemotron Streaming (local) | Windows/Linux/macOS, CPU/Vulkan/Metal, 496–751 MB model | Optional · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
@@ -360,7 +374,7 @@ on the roadmap will only require an API key.
 | Setting | Default | What it does |
 |---|---|---|
 | Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
-| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. |
+| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
@@ -374,7 +388,7 @@ on the roadmap will only require an API key.
 | Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB), `small-q5_1` (180 MB), `medium-q5_0` (514 MB), or `large-v3-turbo-q5_0` (547 MB). Larger models are more accurate but slower on CPU. |
 | Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or `es`, `en`, `pt`. |
 | Threads (whisper.cpp) | Automatic | Windows/Linux. Automatic uses about 80% of the available CPUs (max 16). Override with 2, 4, 8, 12, 16, etc. More threads are not always faster. |
-| ffmpeg | — | Windows/Linux. Shows whether it is installed and offers **Install ffmpeg** (winget on Windows, system password on Linux). |
+| ffmpeg | — | Windows/Linux/macOS. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
 | Nemotron model | `Q5_K_M` | `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |

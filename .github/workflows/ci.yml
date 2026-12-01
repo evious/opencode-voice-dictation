@@ -23,3 +23,26 @@ jobs:
 
       - name: Check the published package contents
         run: npm pack --dry-run
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+      - name: Check the Nemotron native runtime
+        run: |
+          node --input-type=module -e "import('transcribe-cpp').then((m) => { console.log(m.version()); console.log(m.getAvailableBackends()); }).catch((error) => { console.error(error); process.exit(1); })"
+
+      - name: Check the published package contents
+        run: npm pack --dry-run

@@ -79,6 +79,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       model: nemotronPrefs.value.model,
     })) as { installed: boolean; model: string; size: number; runtime: boolean; backend: string; error: string }
     setNemotronStatus(status)
+    void readWhisperCppStatus().catch(() => {})
     return status
   }
 
@@ -131,7 +132,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         if (!caps.engines.includes(enginePrefs.value.mode) && caps.engines.length > 0) {
           patchEngine(caps.engines[0] ?? "windows")
         }
-        if (caps.platform !== "linux") loadLocales()
+        if (caps.platform === "win32") loadLocales()
         if (caps.platform === "linux" || enginePrefs.value.mode === "whispercpp") {
           void readWhisperCppStatus().catch(() => {})
         }
@@ -139,12 +140,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           void readNemotronStatus().catch(() => {})
         }
       })
-      .catch(() => loadLocales())
+      .catch(() => {
+        if (platform() === "win32") loadLocales()
+      })
 
     void props.speaker.refreshVoices().then(() => props.speaker.applyVoiceLanguage(voiceLanguage()))
   })
 
   const engineOptions = () => {
+    if (platform() === "macos") {
+      return [{ value: "nemotron", label: t("engine.nemotron") }]
+    }
+
     if (platform() === "linux") {
       return [
         { value: "whispercpp", label: t("engine.whispercpp") },
@@ -823,6 +830,23 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               ]}
               onChange={(value) => patchNemotron({ chunkMs: Number(value) || 240 })}
             />
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-ffmpeg"
+            title={t("whispercpp.ffmpeg")}
+            description={ffmpegDescription()}
+          >
+            <Show when={ffmpeg()?.available === false}>
+              <ui.Button busy={whisperCppFfmpegBusy()} onClick={() => void installFfmpeg()}>
+                {t("whispercpp.ffmpeg.install")}
+              </ui.Button>
+            </Show>
+            <Show when={ffmpeg()?.available !== false}>
+              <ui.Button onClick={() => void readWhisperCppStatus().catch(() => {})}>
+                {t("whispercpp.test.run")}
+              </ui.Button>
+            </Show>
           </ui.SettingsRow>
 
           <ui.SettingsRow
