@@ -1,83 +1,87 @@
-# TUI: dictado y lectura en la terminal
+# TUI: dictation and read-aloud in the terminal
 
-Guía de la parte TUI del plugin (`./tui`). Funciona en Windows y Linux; en
-Windows delega el dictado en Win+H y en Linux usa whisper.cpp.
+Guide to the plugin's TUI part (`./tui`). It works on Windows and Linux; on
+Windows it delegates dictation to Win+H, and on Linux it uses whisper.cpp.
 
-## Comandos
+## Commands
 
-| Comando | Atajo | Acción |
+| Command | Shortcut | Action |
 |---|---|---|
-| `/dictado` | `<leader>d` (`Ctrl+X`, luego `d`) | Windows: abre Win+H. Linux: empieza/para la grabación y transcribe. |
-| `/leer` | `<leader>v` (`Ctrl+X`, luego `v`) | Lee la última respuesta. Si ya está leyendo, la detiene. |
-| `/pausar` | `<leader>p` (`Ctrl+X`, luego `p`) | Pausa o reanuda la lectura. También `/pausa`. |
-| `/ajustes-voz` | — | Menú de ajustes de la TUI. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: opens Win+H. Linux: starts/stops recording and transcribes. |
+| `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
+| `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
+| `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu. |
 
-También aparecen en la paleta (`Ctrl+P`) y en la ayuda de atajos.
+They also appear in the command palette (`Ctrl+P`) and in the keyboard-shortcut
+help.
 
-## Botones en la TUI
+## TUI buttons
 
-Sobre el composer se añade una fila clicable:
+A clickable row is added above the composer:
 
 ```
-🎤 Dictar │ 🔊 Leer │ ⏸ Pausar
+🎤 Dictate │ 🔊 Read │ ⏸ Pause
 ```
 
-| Estado | Qué se muestra |
+| State | What is shown |
 |---|---|
-| Idle | `🎤 Dictar` · `🔊 Leer` |
-| Grabando | `⏺ Parar` · `🔊 Leer` |
-| Transcribiendo | `⏳ Transcribiendo…` |
-| Leyendo | `🎤 Dictar` · `⏹ Detener` · `⏸ Pausar` |
-| Pausado | `🎤 Dictar` · `⏹ Detener` · `▶ Reanudar` |
+| Idle | `🎤 Dictate` · `🔊 Read` |
+| Recording | `⏺ Stop` · `🔊 Read` |
+| Transcribing | `⏳ Transcribing…` |
+| Reading | `🎤 Dictate` · `⏹ Stop` · `⏸ Pause` |
+| Paused | `🎤 Dictate` · `⏹ Stop` · `▶ Resume` |
 
-Los botones llaman a las mismas acciones que `/dictado`, `/leer` y `/pausar`.
-Los clics dependen de que la terminal envíe eventos de ratón; si no, usa los
-comandos o atajos. En Windows, `Dictar` abre Win+H y la pausa funciona con Edge
-(con SAPI no hay pausa real).
+The labels follow the interface language; with the Spanish interface they are
+`🎤 Dictar`, `🔊 Leer`, `⏸ Pausar`, and so on.
 
-## Ajustes en la TUI
+The buttons call the same actions as `/dictado`, `/leer`, and `/pausar`. Clicks
+depend on the terminal sending mouse events; if it does not, use the commands or
+shortcuts. On Windows, `Dictate` opens Win+H and pause works with Edge (SAPI has
+no real pause).
 
-`/ajustes-voz` abre un menú con las opciones que usa la TUI:
+## TUI settings
 
-- **Idioma de la interfaz** (`es`, `en`, `pt`), compartido con Desktop
-- **Modelo** (`base-q5_1` / `small-q5_1`)
-- **Idioma** (`auto`, `es`, `en`, `pt`)
-- **Duración máxima** (30/60/120/300 s)
-- **Inserción** (`auto`, `type`, `clipboard`, `append`)
-- **Motor de lectura** (`edge`, `system`)
-- **Voz** (lista de voces Edge)
-- **Velocidad** (0.8×, 1×, 1.2×, 1.5×)
-- **Omitir código** (sí/no)
-- **Comprobar** whisper.cpp/ffmpeg
-- **Instalar** whisper.cpp o ffmpeg
-- **Restablecer** a los valores de `opencode.jsonc`
+`/ajustes-voz` opens a menu with the options the TUI uses:
 
-En Windows solo se muestran las opciones que aplican (motor, voz, velocidad,
-omitir código); el dictado sigue siendo Win+H.
+- **Interface language** (`es`, `en`, `pt`), shared with Desktop
+- **Model** (`base-q5_1` / `small-q5_1`)
+- **Language** (`auto`, `es`, `en`, `pt`)
+- **Maximum duration** (30/60/120/300 s)
+- **Insertion** (`auto`, `type`, `clipboard`, `append`)
+- **Read-aloud engine** (`edge`, `system`)
+- **Voice** (Edge voice list)
+- **Rate** (0.8×, 1×, 1.2×, 1.5×)
+- **Skip code** (yes/no)
+- **Check** whisper.cpp/ffmpeg
+- **Install** whisper.cpp or ffmpeg
+- **Reset** to the `opencode.jsonc` values
 
-Los valores se guardan en el almacenamiento durable de la TUI. La primera vez
-se toman de `opencode.jsonc`; después manda lo elegido en el menú. «Restablecer»
-vuelve a aplicar las opciones actuales del JSON. Los ajustes de dictado y
-lectura de la TUI son independientes de los de OpenCode Desktop.
+On Windows only the applicable options are shown (interface language, engine,
+voice, rate, and skip code); dictation remains Win+H.
 
-El **idioma de la interfaz** es la excepción: se guarda en el servidor y lo
-comparten Desktop y TUI. Si cambias a English o Português en
-**Ajustes → Dictado por voz → Idioma de la interfaz** en Desktop, la TUI lo usa
-la próxima vez que abras `/ajustes-voz` (y al revés). Los botones
-`🎤 Dictar │ 🔊 Leer │ ⏸ Pausar` también se traducen.
+Values are saved in the TUI's durable storage. The first time they come from
+`opencode.jsonc`; after that the menu selection wins. “Reset” applies the
+current JSON options again. TUI dictation and read-aloud settings are
+independent from OpenCode Desktop.
 
-## Dictados largos y revisión
+The **interface language** is the exception: it is stored on the server and
+shared by Desktop and TUI. If you switch to English or Português in
+**Settings → Voice dictation → Interface language** in Desktop, the TUI uses it
+the next time you open `/ajustes-voz` (and vice versa). The
+`🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too.
 
-Si el dictado tiene varias líneas, la TUI puede mostrarlo como
-`[Pasted ~N lines]` o «pegó N líneas». Es el resumen de pegado del host, no un
-error de whisper.cpp.
+## Long dictations and review
 
-Para ver cada línea y corregirla antes de enviar, edita el `cli.json` de la TUI
-(no `opencode.jsonc`):
+If the dictation has several lines, the TUI may show it as
+`[Pasted ~N lines]` or “pasted N lines.” This is the host's paste summary, not a
+whisper.cpp error.
+
+To see every line and correct it before sending, edit the TUI's `cli.json` (not
+`opencode.jsonc`):
 
 - Linux: `~/.config/opencode/cli.json`
-- Windows: `C:\Users\<usuario>\.config\opencode\cli.json`
-- Con `XDG_CONFIG_HOME`: `$XDG_CONFIG_HOME/opencode/cli.json`
+- Windows: `C:\Users\<user>\.config\opencode\cli.json`
+- With `XDG_CONFIG_HOME`: `$XDG_CONFIG_HOME/opencode/cli.json`
 
 ```json
 {
@@ -87,78 +91,78 @@ Para ver cada línea y corregirla antes de enviar, edita el `cli.json` de la TUI
 }
 ```
 
-Si el archivo no existe, créalo con ese contenido. Se recarga en vivo, sin
-reiniciar la TUI.
+If the file does not exist, create it with that content. It reloads live,
+without restarting the TUI.
 
-También puedes abrir `/ajustes-voz` → **Ver texto completo al dictar** para ver
-la ruta y el ejemplo. El plugin no edita `cli.json`; solo muestra la guía.
+You can also open `/ajustes-voz` → **Show full dictation text** to see the path
+and example. The plugin does not edit `cli.json`; it only shows the guide.
 
-Después del primer dictado multilínea, el plugin muestra un aviso recordándolo.
+After the first multi-line dictation, the plugin shows a reminder.
 
-## Requisitos
+## Requirements
 
 ### Windows
 
-- OpenCode TUI en Windows.
-- Win+H disponible (Windows 11).
-- Para la lectura, Edge (online) o System.Speech (SAPI).
-- `/pausar` y `/pausa` funcionan con Edge; con SAPI no hay pausa real.
+- OpenCode TUI on Windows.
+- Win+H available (Windows 11).
+- For read-aloud, Edge (online) or System.Speech (SAPI).
+- `/pausar` and `/pausa` work with Edge; SAPI has no real pause.
 
 ### Linux
 
-- OpenCode TUI y el **servidor de OpenCode en Linux**. El motor whisper.cpp es
-  Linux-only; si la TUI se conecta a un servidor Windows, `/dictado` no puede
-  usar whisper.cpp.
-- `ffmpeg` obligatorio:
+- OpenCode TUI and the **OpenCode server on Linux**. The whisper.cpp engine is
+  Linux-only; if the TUI connects to a Windows server, `/dictado` cannot use
+  whisper.cpp.
+- `ffmpeg` required:
   ```bash
   sudo apt install -y ffmpeg
   ```
-- Modelo whisper.cpp. La TUI puede descargarlo la primera vez que dictas, o
-  desde Ajustes de OpenCode Desktop.
-- Inserción del texto:
+- A whisper.cpp model. The TUI can download it the first time you dictate, or
+  from OpenCode Desktop Settings.
+- Text insertion:
   - X11 (Xubuntu): `sudo apt install -y xdotool xclip`.
-  - Wayland: `wtype` y `wl-clipboard`.
-  - WSL: usa el portapapeles de Windows mediante `powershell.exe`.
-- Lectura:
-  - `ffplay` (viene con `ffmpeg`) o `mpv`.
-  - Respaldo sin Edge: `spd-say` (`speech-dispatcher`) o `espeak-ng`.
+  - Wayland: `wtype` and `wl-clipboard`.
+  - WSL: uses the Windows clipboard through `powershell.exe`.
+- Read-aloud:
+  - `ffplay` (comes with `ffmpeg`) or `mpv`.
+  - Fallback without Edge: `spd-say` (`speech-dispatcher`) or `espeak-ng`.
     ```bash
     sudo apt install -y speech-dispatcher espeak-ng
     ```
 
-## Cómo funciona el dictado en Linux
+## How Linux dictation works
 
-1. `/dictado` comprueba `whisperCppStatus`: motor, modelo y `ffmpeg`.
-   - Si falta algo, ofrece descargarlo/instalarlo con un diálogo.
-2. Intenta grabar con `ffmpeg` y PulseAudio, luego ALSA, luego `arecord`.
-   - Graba WAV mono a 16 kHz en `/tmp`.
-   - `maxSeconds` limita la duración (60 por defecto).
-3. La segunda pulsación de `/dictado` detiene la grabación y llama a
+1. `/dictado` checks `whisperCppStatus`: engine, model, and `ffmpeg`.
+   - If something is missing, it offers to download/install it with a dialog.
+2. It tries to record with `ffmpeg` and PulseAudio, then ALSA, then `arecord`.
+   - Records mono 16 kHz WAV in `/tmp`.
+   - `maxSeconds` limits the duration (60 by default).
+3. A second press of `/dictado` stops recording and calls
    `whisperCppTranscribe`.
-4. El texto se inserta en el prompt:
-   - Primero intenta `client.tui.appendPrompt` si el runtime lo expone.
-   - Si no, en X11 usa `xdotool` (texto ASCII) o portapapeles + `Ctrl+Shift+V`
-     (acentos/Unicode).
-   - En Wayland usa `wtype`/`wl-copy`.
-   - En WSL copia al portapapeles de Windows y prueba `Ctrl+Shift+V` con
-     `SendKeys`; si no, deja el texto copiado.
+4. The text is inserted into the prompt:
+   - It first tries `client.tui.appendPrompt` if the runtime exposes it.
+   - Otherwise, on X11 it uses `xdotool` (ASCII text) or clipboard +
+     `Ctrl+Shift+V` (accents/Unicode).
+   - On Wayland it uses `wtype`/`wl-copy`.
+   - On WSL it copies to the Windows clipboard and tries `Ctrl+Shift+V` with
+     `SendKeys`; if that fails, it leaves the text copied.
 
-Mantén la terminal enfocada durante la grabación y la inserción.
+Keep the terminal focused during recording and insertion.
 
-## Cómo funciona la lectura en Linux
+## How Linux read-aloud works
 
-1. Busca el último mensaje assistant con texto.
-2. Limpia Markdown con `cleanForSpeech` y lo trocea.
-3. Pide el MP3 a Edge (`edgeSpeak`) y lo reproduce con `ffplay`/`mpv`.
-4. Si Edge falla, usa `spd-say` o `espeak-ng`.
-5. `/leer` mientras habla detiene; `/pausar` pausa/reanuda.
+1. It finds the last assistant message with text.
+2. It cleans Markdown with `cleanForSpeech` and splits it into chunks.
+3. It requests the MP3 from Edge (`edgeSpeak`) and plays it with `ffplay`/`mpv`.
+4. If Edge fails, it uses `spd-say` or `espeak-ng`.
+5. `/leer` while speaking stops it; `/pausar` pauses/resumes.
 
-`engine: "system"` evita Edge y usa directamente la voz local.
+`engine: "system"` skips Edge and uses the local voice directly.
 
-## Opciones
+## Options
 
-Los valores iniciales se configuran en `opencode.jsonc`; después puedes
-cambiarlos con `/ajustes-voz`:
+Initial values are configured in `opencode.jsonc`; after that you can change
+them with `/ajustes-voz`:
 
 ```jsonc
 "plugins": [
@@ -179,35 +183,35 @@ cambiarlos con `/ajustes-voz`:
 ]
 ```
 
-| Opción | Por defecto | Qué hace |
+| Option | Default | What it does |
 |---|---|---|
-| `model` | `base-q5_1` | Modelo whisper.cpp (`base-q5_1` o `small-q5_1`). |
-| `language` | `auto` | Idioma de transcripción (`auto`, `es`, `en`, `pt`). |
-| `maxSeconds` | 60 | Límite de grabación (5–300). |
-| `insert` | `auto` | `auto`, `type`, `clipboard` o `append`. |
-| `engine` | `edge` | `edge` o `system` para la lectura. |
-| `voice` | `es-ES-XimenaNeural` | Voz de Edge. |
-| `rate` | 1 | Velocidad de lectura. |
-| `skipCode` | true | Omite bloques de código al leer. |
-| `locale` | `auto` | Idioma de la interfaz cuando está en Automático (`auto`, `es`, `en`, `pt`). El elegido en `/ajustes-voz` se comparte con Desktop y tiene prioridad. |
+| `model` | `base-q5_1` | whisper.cpp model (`base-q5_1` or `small-q5_1`). |
+| `language` | `auto` | Transcription language (`auto`, `es`, `en`, `pt`). |
+| `maxSeconds` | 60 | Recording limit (5–300). |
+| `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |
+| `engine` | `edge` | `edge` or `system` for read-aloud. |
+| `voice` | `es-ES-XimenaNeural` | Edge voice. |
+| `rate` | 1 | Read-aloud rate. |
+| `skipCode` | true | Skips code blocks when reading. |
+| `locale` | `auto` | Interface language when set to Automatic (`auto`, `es`, `en`, `pt`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
 
 ## WSL
 
-Puedes probar la TUI Linux en WSL:
+You can try the Linux TUI in WSL:
 
-- WSLg da salida y entrada de audio por PulseAudio
+- WSLg provides audio output and input through PulseAudio
   (`PULSE_SERVER=/mnt/wslg/PulseServer`).
-- `ffplay` reproduce a través de WSLg.
-- La grabación usa `ffmpeg -f pulse -i default`.
-- `xdotool` no puede escribir en Windows Terminal; la inserción usa
-  `powershell.exe` + portapapeles + `SendKeys`.
-- El portapapeles se pasa como base64 y se decodifica como UTF-8 en PowerShell
-  para conservar acentos y signos como `¿`, `ñ` o `á`.
-- La TUI debe ejecutarse **dentro de WSL**, no desde Windows, para que
+- `ffplay` plays through WSLg.
+- Recording uses `ffmpeg -f pulse -i default`.
+- `xdotool` cannot type into Windows Terminal; insertion uses `powershell.exe`
+  + clipboard + `SendKeys`.
+- The clipboard is passed as base64 and decoded as UTF-8 in PowerShell to
+  preserve accents and characters such as `¿`, `ñ`, or `á`.
+- The TUI must run **inside WSL**, not from Windows, so that
   `process.platform === "linux"`.
-- El servidor de OpenCode debe correr en WSL/Linux para whisper.cpp.
+- The OpenCode server must run in WSL/Linux for whisper.cpp.
 
-Comprueba el audio:
+Check the audio:
 
 ```bash
 sudo apt install -y pulseaudio-utils
@@ -217,29 +221,29 @@ ffmpeg -f pulse -i default -t 3 -ar 16000 -ac 1 /tmp/test.wav
 ffplay /tmp/test.wav
 ```
 
-Si no hay source, WSLg no está recibiendo el micrófono; usa un WAV existente
-para probar la transcripción.
+If there is no source, WSLg is not receiving the microphone; use an existing WAV
+to test transcription.
 
-## Solución de problemas
+## Troubleshooting
 
-| Síntoma | Causa / solución |
+| Symptom | Cause / solution |
 |---|---|
-| «No se pudo abrir el micrófono» | Instala `ffmpeg`/`alsa-utils` y revisa el dispositivo de entrada. En WSL comprueba `pactl`. |
-| «No se entendió el audio» | Micrófono silencioso o demasiado corto; acerca el micrófono y repite. |
-| No inserta el texto | X11: instala `xdotool` y `xclip`. Wayland: `wtype` y `wl-clipboard`. WSL: revisa el portapapeles de Windows. |
-| El texto se copia pero no se pega | Pega con `Ctrl+Shift+V` (o `Ctrl+V` según la terminal). Usa `insert: "clipboard"` para no intentar el pegado automático. |
-| `/dictado` dice que el servidor no es Linux | La TUI está conectada a un servidor Windows; whisper.cpp solo está en Linux. |
-| «whisper.cpp no está listo» | Descarga el motor/modelo desde la TUI o desde Ajustes de Desktop. |
-| Falta ffmpeg | La TUI ofrece instalarlo; manual: `sudo apt install -y ffmpeg`. |
-| `/leer` no suena | Comprueba `ffplay`/`mpv` y el dispositivo de salida. En WSL, WSLg. |
-| La voz de respaldo falla | Instala `speech-dispatcher` o `espeak-ng`. |
-| `/pausar` dice que no se puede | El reproductor no expone pausa (por ejemplo, el player WinRT de Windows). |
+| “Could not open the microphone” | Install `ffmpeg`/`alsa-utils` and check the input device. In WSL, check `pactl`. |
+| “No speech was recognized” | Silent or too-short microphone input; move closer to the microphone and try again. |
+| It does not insert the text | X11: install `xdotool` and `xclip`. Wayland: `wtype` and `wl-clipboard`. WSL: check the Windows clipboard. |
+| The text is copied but not pasted | Paste with `Ctrl+Shift+V` (or `Ctrl+V`, depending on the terminal). Use `insert: "clipboard"` to skip automatic pasting. |
+| `/dictado` says the server is not Linux | The TUI is connected to a Windows server; whisper.cpp is only available on Linux. |
+| “whisper.cpp is not ready” | Download the engine/model from the TUI or from Desktop Settings. |
+| ffmpeg is missing | The TUI offers to install it; manually: `sudo apt install -y ffmpeg`. |
+| `/leer` has no sound | Check `ffplay`/`mpv` and the output device. In WSL, check WSLg. |
+| The fallback voice fails | Install `speech-dispatcher` or `espeak-ng`. |
+| `/pausar` says it cannot pause | The player does not expose pause (for example, the Windows WinRT player). |
 
-## Privacidad
+## Privacy
 
-- En Linux el audio se graba en local y se envía al servidor de OpenCode; si el
-  servidor es local, no sale del equipo.
-- Edge envía el texto a Microsoft para sintetizar la voz. Usa
-  `"engine": "system"` para evitarlo.
-- El portapapeles se usa para insertar el texto cuando no hay API de prompt;
-  puede sustituir el contenido anterior.
+- On Linux the audio is recorded locally and sent to the OpenCode server; if the
+  server is local, it never leaves the computer.
+- Edge sends the text to Microsoft to synthesize the voice. Use
+  `"engine": "system"` to avoid it.
+- The clipboard is used to insert the text when there is no prompt API; it may
+  replace the previous contents.

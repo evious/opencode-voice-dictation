@@ -1,79 +1,79 @@
-# Dictado con whisper.cpp nativo (Linux)
+# Dictation with native whisper.cpp (Linux)
 
-Guía para configurar el motor **whisper.cpp** del plugin en Ubuntu y otras
-distros Linux. Transcribe **audio a texto** en la CPU, sin WSL, sin Python y sin
-GPU.
+Guide to configuring the plugin's **whisper.cpp** engine on Ubuntu and other
+Linux distros. It transcribes **audio to text** on the CPU, without WSL, Python,
+or a GPU.
 
-> Es el motor por defecto en Linux. En Windows no está disponible: usa
-> `Windows Voice Typing (Win+H)`, `System.Speech` o
+> It is the default engine on Linux. It is not available on Windows: use
+> `Windows Voice Typing (Win+H)`, `System.Speech`, or
 > [WhisperX](whisperx.md).
 
-## Requisitos
+## Requirements
 
-- **OpenCode Desktop** en Linux (el plugin GUI no se carga en la consola/TUI).
-- **ffmpeg obligatorio**. Sin ffmpeg no se puede convertir la grabación WebM a
-  WAV de 16 kHz y la transcripción falla. El plugin lo detecta y ofrece
-  **Instalar ffmpeg** en Ajustes; si no puede, muestra el comando. Instalación
-  manual:
+- **OpenCode Desktop** on Linux (the GUI plugin does not load in the
+  console/TUI).
+- **ffmpeg required**. Without ffmpeg, the WebM recording cannot be converted
+  to 16 kHz WAV and transcription fails. The plugin detects it and offers
+  **Install ffmpeg** in Settings; if it cannot, it shows the command. Manual
+  install:
   ```bash
   sudo apt update && sudo apt install -y ffmpeg
   ffmpeg -version
   ```
-- **glibc** compatible con el binario oficial: Ubuntu 22.04 o posterior. En
-  distros muy antiguas habría que compilar `whisper.cpp` a mano.
-- **Internet la primera vez**: ~10 MB de binario y 57–180 MB de modelo.
-- Micrófono accesible por la app.
+- **glibc** compatible with the official binary: Ubuntu 22.04 or newer. On very
+  old distros you would have to compile `whisper.cpp` by hand.
+- **Internet the first time**: ~10 MB of binary and 57–180 MB of model.
+- A microphone the app can access.
 
-No hace falta Python, `cmake` ni GPU.
+No Python, `cmake`, or GPU is needed.
 
-## ffmpeg (obligatorio)
+## ffmpeg (required)
 
-`whisper-server` solo entiende WAV mono a 16 kHz. La ventana graba WebM/Opus,
-así que el plugin usa `ffmpeg` para convertir el audio antes de transcribir.
+`whisper-server` only understands mono 16 kHz WAV. The window records WebM/Opus,
+so the plugin uses `ffmpeg` to convert the audio before transcribing.
 
-- **Comprobación**: en Ajustes → Dictado por voz → whisper.cpp verás una fila
-  **ffmpeg** con la versión detectada o un aviso de que falta.
-- **Instalación desde el plugin**: pulsa **Instalar ffmpeg**. Se usa `pkexec`
-  para mostrar el diálogo de contraseña del sistema (no se guarda). Si `pkexec`
-  no está disponible, se intenta `sudo -n`; si tampoco, se muestra el comando
-  manual.
+- **Check**: in Settings → Voice dictation → whisper.cpp you will see an
+  **ffmpeg** row with the detected version or a warning that it is missing.
+- **Install from the plugin**: press **Install ffmpeg**. It uses `pkexec` to show
+  the system password dialog (the password is not stored). If `pkexec` is not
+  available, it tries `sudo -n`; if that also fails, it shows the manual command.
 - **Manual**:
   ```bash
   sudo apt update && sudo apt install -y ffmpeg
   ```
-- **Otras distros**: `sudo dnf install -y ffmpeg`, `sudo pacman -S --noconfirm ffmpeg`
-  o `sudo zypper install -y ffmpeg`.
+- **Other distros**: `sudo dnf install -y ffmpeg`,
+  `sudo pacman -S --noconfirm ffmpeg`, or `sudo zypper install -y ffmpeg`.
 
-## Instalación desde el plugin
+## Install from the plugin
 
-1. Instala el plugin (`opencode plugin add opencode-voice-dictation`) y reinicia
-   OpenCode Desktop.
-2. Abre **Ajustes → Dictado por voz**. En Linux el motor es
-   `whisper.cpp (local, nativo)`.
-3. Comprueba la fila **ffmpeg**. Si falta, pulsa **Instalar ffmpeg** (o instálalo
-   a mano con `sudo apt install -y ffmpeg`).
-4. Elige el modelo:
-   - `base-q5_1` (57 MB): el más ligero; recomendado para portátiles modestos.
-   - `small-q5_1` (~180 MB): más preciso, consume más CPU y memoria.
-5. Pulsa **Descargar motor**. Se bajan el binario oficial y el modelo.
-6. Pulsa **Comprobar** para verificar que están instalados.
-7. Pulsa la píldora del micrófono, habla y vuelve a pulsarla: el texto se
-   inserta en el prompt.
+1. Install the plugin (`opencode plugin add opencode-voice-dictation`) and
+   restart OpenCode Desktop.
+2. Open **Settings → Voice dictation**. On Linux the engine is
+   `whisper.cpp (local, native)`.
+3. Check the **ffmpeg** row. If it is missing, press **Install ffmpeg** (or
+   install it manually with `sudo apt install -y ffmpeg`).
+4. Choose the model:
+   - `base-q5_1` (57 MB): the lightest; recommended for modest laptops.
+   - `small-q5_1` (~180 MB): more accurate, uses more CPU and memory.
+5. Press **Download engine**. The official binary and the model are downloaded.
+6. Press **Check** to verify that they are installed.
+7. Click the microphone pill, speak, and click it again: the text is inserted
+   into the prompt.
 
-La descarga se guarda en:
+The download is stored in:
 
 ```
 ~/.local/share/opencode-voice-dictation/whisper.cpp/
-├── whisper-bin-ubuntu-x64/        # o arm64
+├── whisper-bin-ubuntu-x64/        # or arm64
 │   ├── whisper-server
 │   └── lib*.so
 ├── ggml-base-q5_1.bin
-└── ggml-small-q5_1.bin            # si lo descargaste
+└── ggml-small-q5_1.bin            # if you downloaded it
 ```
 
-## Instalación manual (opcional)
+## Manual install (optional)
 
-Si prefieres preparar los archivos a mano:
+If you prefer to prepare the files by hand:
 
 ```bash
 mkdir -p ~/.local/share/opencode-voice-dictation/whisper.cpp
@@ -88,111 +88,110 @@ curl -L -O \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
 ```
 
-El plugin detecta el binario y el modelo en esa ruta; no necesitas configurar
-nada más.
+The plugin detects the binary and model at that path; you do not need to
+configure anything else.
 
-## Cómo funciona
+## How it works
 
 ```
-Ventana (OpenCode Desktop)
+Window (OpenCode Desktop)
   getUserMedia + MediaRecorder  →  WebM/Opus base64
         │ RPC whisperCppTranscribe
         ▼
-Servidor del plugin
-  escribe /tmp/opencode-voice-dictation/whispercpp-*.webm
-  ffmpeg → WAV 16 kHz mono
-  POST http://127.0.0.1:<puerto>/inference
+Plugin server
+  writes /tmp/opencode-voice-dictation/whispercpp-*.webm
+  ffmpeg → 16 kHz mono WAV
+  POST http://127.0.0.1:<port>/inference
         ▼
-whisper-server (proceso persistente)
-  modelo cargado una vez; responde {"text": "..."}
+whisper-server (persistent process)
+  model loaded once; responds {"text": "..."}
 ```
 
-- `whisper-server` se arranca la primera vez y se mantiene vivo. Cargar el
-  modelo es lo lento; las frases siguientes son rápidas.
-- Si cambias de modelo o de idioma, el servidor se reinicia para aplicar el
-  cambio.
-- El puerto se elige al azar entre 18081 y 18580 y solo escucha en
+- `whisper-server` starts the first time and stays alive. Loading the model is
+  the slow part; later phrases are fast.
+- If you change the model or language, the server restarts to apply the change.
+- The port is chosen at random between 18081 and 18580 and only listens on
   `127.0.0.1`.
-- El audio temporal se borra después de cada transcripción.
+- Temporary audio is deleted after each transcription.
 
-## Ajustes
+## Settings
 
-| Ajuste | Por defecto | Qué hace |
+| Setting | Default | What it does |
 |---|---|---|
-| Motor de dictado | `whisper.cpp` en Linux | Único motor disponible en Linux. |
-| Modelo | `base-q5_1` | `base-q5_1` (57 MB) o `small-q5_1` (~180 MB). |
-| Idioma | Automático | Autodetección o `es`, `en`, `pt`. |
-| ffmpeg | — | Comprueba si está instalado y ofrece **Instalar ffmpeg**. Es obligatorio. |
-| Descargar motor | — | Baja el binario y el modelo seleccionado. |
-| Comprobar whisper.cpp | — | Indica si el servidor, el modelo y ffmpeg están listos. |
+| Dictation engine | `whisper.cpp` on Linux | The only engine available on Linux. |
+| Model | `base-q5_1` | `base-q5_1` (57 MB) or `small-q5_1` (~180 MB). |
+| Language | Automatic | Auto-detect or `es`, `en`, `pt`. |
+| ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. It is required. |
+| Download engine | — | Downloads the binary and the selected model. |
+| Check whisper.cpp | — | Shows whether the server, model, and ffmpeg are ready. |
 
-## Rendimiento orientativo
+## Approximate performance
 
-Depende de la CPU. Como referencia con `base-q5_1` y 4 hilos:
+It depends on the CPU. As a reference with `base-q5_1` and 4 threads:
 
-| Equipo | Una frase de 5–10 s |
+| Machine | One 5–10 s phrase |
 |---|---|
-| Portátil moderno (4–8 núcleos) | ~1–3 s |
-| Portátil modesto (2 núcleos) | ~4–10 s |
+| Modern laptop (4–8 cores) | ~1–3 s |
+| Modest laptop (2 cores) | ~4–10 s |
 
-`small-q5_1` mejora la precisión y multiplica el tiempo por ~2–3. Si el equipo
-va justo, quédate en `base-q5_1`.
+`small-q5_1` improves accuracy and multiplies the time by ~2–3. If the machine
+is tight on resources, stay on `base-q5_1`.
 
-## Solución de problemas
+## Troubleshooting
 
-| Síntoma | Causa / solución |
+| Symptom | Cause / solution |
 |---|---|
-| «Whisper.cpp is not installed» | Pulsa **Descargar motor** en Ajustes. |
-| La descarga falla | Revisa internet, proxy o firewall hacia GitHub y Hugging Face. |
-| `ffmpeg` no encontrado | Pulsa **Instalar ffmpeg** en Ajustes o ejecuta `sudo apt update && sudo apt install -y ffmpeg`. Comprueba con `ffmpeg -version`. |
-| «Falta ffmpeg» al dictar | Es obligatorio: sin él no se convierte el WebM a WAV. Instálalo desde Ajustes o con `sudo apt install -y ffmpeg`. |
-| El binario no arranca | `glibc` antigua o arquitectura distinta; compila `whisper.cpp` para tu sistema o usa Ubuntu 22.04+. |
-| Se queda en «Transcribiendo…» | Mira el toast y el log del servidor de OpenCode; suele ser `ffmpeg` o el binario. |
-| El RPC devuelve 400 | El plugin server no cargó: Ajustes → Extensiones → Plugins → **Reload**. |
-| Tarda mucho | Usa `base-q5_1`; el primer dictado carga el modelo. |
-| No hay píldora | La API GUI solo existe en OpenCode Desktop; en la TUI usa `/dictado` y `/leer`. |
+| “Whisper.cpp is not installed” | Press **Download engine** in Settings. |
+| The download fails | Check internet, proxy, or firewall access to GitHub and Hugging Face. |
+| `ffmpeg` not found | Press **Install ffmpeg** in Settings or run `sudo apt update && sudo apt install -y ffmpeg`. Check with `ffmpeg -version`. |
+| “ffmpeg is missing” when dictating | It is required: without it the WebM is not converted to WAV. Install it from Settings or with `sudo apt install -y ffmpeg`. |
+| The binary does not start | Old `glibc` or a different architecture; compile `whisper.cpp` for your system or use Ubuntu 22.04+. |
+| It stays on “Transcribing…” | Check the toast and the OpenCode server log; it is usually `ffmpeg` or the binary. |
+| The RPC returns 400 | The server plugin did not load: Settings → Extensions → Plugins → **Reload**. |
+| It is very slow | Use `base-q5_1`; the first dictation loads the model. |
+| There is no pill | The GUI API only exists in OpenCode Desktop; in the TUI use `/dictado` and `/leer`. |
 
-## TUI en Linux
+## TUI on Linux
 
-La parte TUI ya soporta Linux:
+The TUI part already supports Linux:
 
-- `/dictado` graba con `ffmpeg` (PulseAudio/ALSA) o `arecord` y transcribe con
-  whisper.cpp.
-- Inserta el texto con `appendPrompt` si el runtime lo expone, o con
-  `xdotool`/`xclip` en X11, `wtype`/`wl-clipboard` en Wayland, o el
-  portapapeles de Windows en WSL.
-- `/leer` usa Edge + `ffplay`/`mpv`; si falla, `spd-say` o `espeak-ng`.
-- `/pausar` pausa o reanuda la lectura.
-- `/ajustes-voz` abre el menú de ajustes de la TUI: modelo, idioma, duración,
-  inserción, voz, velocidad y comprobación/instalación de whisper.cpp y ffmpeg.
-- Para dictados largos, si la TUI muestra «pegó N líneas», pon
-  `"prompt": { "paste": "full" }` en `~/.config/opencode/cli.json` para ver el
-  texto completo y corregirlo antes de enviar.
+- `/dictado` records with `ffmpeg` (PulseAudio/ALSA) or `arecord` and transcribes
+  with whisper.cpp.
+- It inserts the text with `appendPrompt` if the runtime exposes it, or with
+  `xdotool`/`xclip` on X11, `wtype`/`wl-clipboard` on Wayland, or the Windows
+  clipboard in WSL.
+- `/leer` uses Edge + `ffplay`/`mpv`; if that fails, `spd-say` or `espeak-ng`.
+- `/pausar` pauses or resumes read-aloud.
+- `/ajustes-voz` opens the TUI settings menu: model, language, duration,
+  insertion, voice, rate, and checking/installing whisper.cpp and ffmpeg.
+- For long dictations, if the TUI shows “pasted N lines,” set
+  `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` to see the
+  full text and correct it before sending.
 
-Requisitos:
+Requirements:
 
 ```bash
 sudo apt install -y ffmpeg xdotool xclip
-# opcional para la voz de respaldo
+# optional, for the fallback voice
 sudo apt install -y speech-dispatcher espeak-ng
 ```
 
-El servidor de OpenCode debe correr en Linux para que whisper.cpp esté
-disponible. Guía completa: [`docs/tui.md`](tui.md).
+The OpenCode server must run on Linux for whisper.cpp to be available. Full
+guide: [`docs/tui.md`](tui.md).
 
-## Privacidad
+## Privacy
 
-El audio se escribe en `/tmp`, se convierte en local y se transcribe en la CPU
-del servidor. Si el servidor es local, no se envía a ningún servicio. Solo la
-primera descarga usa la red (GitHub para el binario y Hugging Face para el
-modelo). En la TUI, Edge envía el texto a Microsoft para sintetizar la voz;
-usa `"engine": "system"` para la voz local.
+The audio is written to `/tmp`, converted locally, and transcribed on the
+server's CPU. If the server is local, it is not sent to any service. Only the
+first download uses the network (GitHub for the binary and Hugging Face for the
+model). In the TUI, Edge sends the text to Microsoft to synthesize the voice;
+use `"engine": "system"` for the local voice.
 
-## Desktop y TUI
+## Desktop and TUI
 
-- **OpenCode Desktop**: carga `./gui-experimental`, así que tiene píldora,
-  atajo `Ctrl+Shift+M`, `/dictado` y ajustes. whisper.cpp funciona completo.
-- **TUI en Windows**: `/dictado` abre Win+H; `/leer` usa Edge y SAPI.
-- **TUI en Linux**: `/dictado` graba y transcribe con whisper.cpp; `/leer` usa
-  Edge y el reproductor del sistema. Requiere `./tui` (incluido) y un servidor
-  Linux.
+- **OpenCode Desktop**: loads `./gui-experimental`, so it has the pill,
+  `Ctrl+Shift+M` shortcut, `/dictado`, and settings. whisper.cpp works fully.
+- **TUI on Windows**: `/dictado` opens Win+H; `/leer` uses Edge and SAPI.
+- **TUI on Linux**: `/dictado` records and transcribes with whisper.cpp;
+  `/leer` uses Edge and the system player. It requires `./tui` (included) and a
+  Linux server.

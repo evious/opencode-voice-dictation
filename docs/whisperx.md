@@ -1,47 +1,47 @@
-# Dictado con WhisperX local (Windows + WSL)
+# Dictation with local WhisperX (Windows + WSL)
 
-Guía para configurar el motor **WhisperX local** del plugin en un equipo con
-Windows y WSL2. WhisperX transcribe **audio a texto** (dictado); no es un motor
-de lectura.
+Guide to configuring the plugin's **local WhisperX** engine on a machine with
+Windows and WSL2. WhisperX transcribes **audio to text** (dictation); it is not a
+read-aloud engine.
 
-> Este motor es **avanzado**. Para un usuario sin WSL, Python y GPU NVIDIA, usa
-> `Windows Voice Typing (Win+H)` o un motor en la nube. La integración con
-> `whisper.cpp` nativo (sin WSL) ya está disponible para Linux; ver
-> [la guía de whisper.cpp](whispercpp.md).
+> This engine is **advanced**. If you do not have WSL, Python, and an NVIDIA GPU,
+> use `Windows Voice Typing (Win+H)` or a cloud engine. Native `whisper.cpp`
+> integration (without WSL) is already available for Linux; see
+> [the whisper.cpp guide](whispercpp.md).
 
-## Requisitos
+## Requirements
 
-- Windows 10/11 con **WSL2** y una distro **Ubuntu-22.04**.
-- **GPU NVIDIA** con un driver de Windows compatible con WSL CUDA.
-  - No instales un driver Linux dentro de WSL: usa el driver de Windows.
-  - Comprueba con `nvidia-smi` dentro de WSL.
-- **Python 3.10** y `python3-venv`.
-- **ffmpeg** (WhisperX lo usa para decodificar el audio).
-- Un **venv** con `whisperx`, `torch` con CUDA y `pyannote`.
-- Modelo `large-v3-turbo` (se descarga la primera vez, ~1,5 GB).
-- ~8 GB de VRAM recomendados para `large-v3-turbo` en `float16`.
+- Windows 10/11 with **WSL2** and an **Ubuntu-22.04** distro.
+- An **NVIDIA GPU** with a Windows driver compatible with WSL CUDA.
+  - Do not install a Linux driver inside WSL: use the Windows driver.
+  - Check with `nvidia-smi` inside WSL.
+- **Python 3.10** and `python3-venv`.
+- **ffmpeg** (WhisperX uses it to decode the audio).
+- A **venv** with `whisperx`, `torch` with CUDA, and `pyannote`.
+- The `large-v3-turbo` model (downloaded the first time, ~1.5 GB).
+- ~8 GB of VRAM recommended for `large-v3-turbo` in `float16`.
 
-## 1. Instalar WSL y Ubuntu
+## 1. Install WSL and Ubuntu
 
-En PowerShell como administrador:
+In PowerShell as administrator:
 
 ```powershell
 wsl --install -d Ubuntu-22.04
 ```
 
-Reinicia si hace falta y comprueba dentro de WSL:
+Restart if needed and check inside WSL:
 
 ```bash
 uname -a
 nvidia-smi
 ```
 
-`nvidia-smi` debe listar tu GPU. Si no aparece, actualiza el driver NVIDIA de
-Windows a una versión con soporte WSL/CUDA.
+`nvidia-smi` must list your GPU. If it does not appear, update the Windows
+NVIDIA driver to a version with WSL/CUDA support.
 
-## 2. Crear el entorno de WhisperX
+## 2. Create the WhisperX environment
 
-Dentro de WSL:
+Inside WSL:
 
 ```bash
 sudo apt update
@@ -53,13 +53,13 @@ python3 -m venv whisperx-env
 source whisperx-env/bin/activate
 
 pip install --upgrade pip
-# El índice CUDA debe coincidir con tu driver y la versión de torch.
-# cu128 sirve para torch 2.8; usa cu121/cu124 si tu driver es más antiguo.
+# The CUDA index must match your driver and torch version.
+# cu128 works for torch 2.8; use cu121/cu124 if your driver is older.
 pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
 pip install whisperx
 ```
 
-Verifica:
+Verify:
 
 ```bash
 python3 - <<'PY'
@@ -70,114 +70,114 @@ print("whisperx", whisperx.__file__)
 PY
 ```
 
-Debe imprimir `cuda True`. Si `torch.cuda.is_available()` es `False`, el
-problema es el driver NVIDIA/WSL o la versión de torch, no el plugin.
+It must print `cuda True`. If `torch.cuda.is_available()` is `False`, the problem
+is the NVIDIA/WSL driver or the torch version, not the plugin.
 
-### Token de Hugging Face (si hace falta)
+### Hugging Face token (if needed)
 
-WhisperX descarga modelos de VAD de `pyannote`. Si pide autenticación:
+WhisperX downloads VAD models from `pyannote`. If it asks for authentication:
 
-1. Crea un token en <https://huggingface.co/settings/tokens>.
-2. Acepta los términos del modelo de VAD que use tu versión de whisperx.
-3. Inicia sesión:
+1. Create a token at <https://huggingface.co/settings/tokens>.
+2. Accept the terms of the VAD model used by your whisperx version.
+3. Log in:
 
 ```bash
 huggingface-cli login
-# o exporta HF_TOKEN=...
+# or export HF_TOKEN=...
 ```
 
-## 3. Configurar el plugin
+## 3. Configure the plugin
 
-En **Ajustes → Dictado por voz**:
+In **Settings → Voice dictation**:
 
-| Ajuste | Valor |
+| Setting | Value |
 |---|---|
-| Motor de dictado | `WhisperX local (WSL)` |
-| Python del entorno | Ruta del Python del venv, por ejemplo `~/whisperx/whisperx-env/bin/python` |
-| Modelo | `large-v3-turbo` |
-| Idioma | `Automático` (o `es`, `en`…) |
-| Comprobar WhisperX | Arranca el worker y confirma que el modelo carga |
+| Dictation engine | `Local WhisperX (WSL)` |
+| Environment Python | Path to the venv Python, for example `~/whisperx/whisperx-env/bin/python` |
+| Model | `large-v3-turbo` |
+| Language | `Automatic` (or `es`, `en`…) |
+| Check WhisperX | Starts the worker and confirms that the model loads |
 
-El valor por defecto del plugin apunta a:
+The plugin's default value points to:
 
 ```
 ~/peopleby/voice_to_text/api_voice/demo/whisperx-env/bin/python
 ```
 
-Cámbialo por tu ruta si instalaste el venv en otro sitio.
+Change it to your path if you installed the venv somewhere else.
 
-Pulsa **Comprobar**. La primera vez tarda 10–30 s porque carga el modelo en la
-GPU. Después, cada dictado de una frase corta tarda ~1–2 s.
+Press **Check**. The first time it takes 10–30 s because it loads the model into
+the GPU. After that, each short-phrase dictation takes ~1–2 s.
 
-## 4. Usar el dictado
+## 4. Use dictation
 
-- Pulsa la píldora del micrófono → `Grabando…`.
-- Vuelve a pulsarla → `Transcribiendo…`.
-- El texto se inserta en el composer con `composer.insert()`.
+- Click the microphone pill → `Recording…`.
+- Click it again → `Transcribing…`.
+- The text is inserted into the composer with `composer.insert()`.
 
-La grabación se hace en la ventana (`getUserMedia` + `MediaRecorder`, WebM/Opus)
-y se envía por RPC al servidor del plugin.
+Recording happens in the window (`getUserMedia` + `MediaRecorder`, WebM/Opus)
+and is sent over RPC to the plugin server.
 
-## Cómo funciona por dentro
+## How it works internally
 
 ```
-Ventana (Windows)                    Servidor OpenCode
+Window (Windows)                    OpenCode server
   getUserMedia + MediaRecorder         RPC whisperTranscribe
-  audio WebM base64        ───────►    escribe %TEMP%\opencode-voice-dictation\whisper-*.webm
-                                       lanza: wsl.exe -d Ubuntu-22.04 -e bash -lc
+  WebM audio base64        ───────►    writes %TEMP%\opencode-voice-dictation\whisper-*.webm
+                                       runs: wsl.exe -d Ubuntu-22.04 -e bash -lc
                                          '"$HOME/.../python" "/mnt/c/.../src/whisper/worker.py"'
-  texto insertado          ◄───────    worker: whisperx large-v3-turbo en CUDA
+  inserted text            ◄───────    worker: whisperx large-v3-turbo on CUDA
 ```
 
-- El worker es `src/whisper/worker.py` y se mantiene vivo: carga el modelo una
-  sola vez.
-- La ruta del audio en Windows (`C:\Users\...\Temp\...`) se convierte a
-  `/mnt/c/Users/...` para que WSL la lea.
-- El Python del venv se pasa con `$HOME`, porque una `~` entre comillas no se
-  expande en `bash -lc`.
-- Si el worker muere, el RPC devuelve el `stderr` real; ya no se queda en
-  «Transcribiendo…».
+- The worker is `src/whisper/worker.py` and stays alive: it loads the model only
+  once.
+- The Windows audio path (`C:\Users\...\Temp\...`) is converted to
+  `/mnt/c/Users/...` so WSL can read it.
+- The venv Python is passed with `$HOME`, because a quoted `~` is not expanded
+  in `bash -lc`.
+- If the worker dies, the RPC returns the real `stderr`; it no longer stays on
+  “Transcribing…”.
 
-## Solución de problemas
+## Troubleshooting
 
-| Síntoma | Causa / solución |
+| Symptom | Cause / solution |
 |---|---|
-| `No such file or directory` al arrancar | La ruta del Python del venv no existe o no empieza por `$HOME`. Usa la ruta absoluta o `~/...`. |
-| `torch.cuda.is_available()` es `False` | Driver NVIDIA de Windows desactualizado o falta soporte WSL. `nvidia-smi` debe funcionar en WSL. |
-| Pide token de Hugging Face | Inicia sesión con `huggingface-cli login` y acepta los términos del modelo de VAD. |
-| Se queda en `Transcribiendo…` | Mira el toast de error y el log del servidor; el worker devuelve el `stderr`. |
-| El RPC devuelve 400 | El plugin server no cargó. Ajustes → Extensiones → Plugins → **Reload**, o reinicia el servicio. |
-| La primera transcripción tarda mucho | Es la carga del modelo. Las siguientes son rápidas. |
-| `Cannot find package 'msedge-tts'` | Es del motor de lectura Edge, no de Whisper. Edge se carga de forma perezosa y no impide Whisper. |
+| `No such file or directory` when starting | The venv Python path does not exist or does not start with `$HOME`. Use the absolute path or `~/...`. |
+| `torch.cuda.is_available()` is `False` | Outdated Windows NVIDIA driver or missing WSL support. `nvidia-smi` must work in WSL. |
+| It asks for a Hugging Face token | Log in with `huggingface-cli login` and accept the VAD model terms. |
+| It stays on `Transcribing…` | Check the error toast and the server log; the worker returns `stderr`. |
+| The RPC returns 400 | The server plugin did not load. Settings → Extensions → Plugins → **Reload**, or restart the service. |
+| The first transcription is very slow | That is the model load. Later ones are fast. |
+| `Cannot find package 'msedge-tts'` | That belongs to the Edge read-aloud engine, not Whisper. Edge loads lazily and does not block Whisper. |
 
-## Privacidad
+## Privacy
 
-El audio se queda en tu equipo: se escribe en `%TEMP%`, se pasa a WSL y se
-transcribe en local. WhisperX no envía el audio a ningún servicio. Solo se
-descargan los modelos la primera vez.
+The audio stays on your machine: it is written to `%TEMP%`, passed to WSL, and
+transcribed locally. WhisperX does not send the audio to any service. Only the
+models are downloaded the first time.
 
-## Roadmap de motores
+## Engine roadmap
 
-La idea es añadir más motores de dictado con la misma interfaz:
+The goal is to add more dictation engines behind the same interface:
 
-| Motor | Estado | Notas |
+| Engine | Status | Notes |
 |---|---|---|
-| Windows Voice Typing (Win+H) | Disponible | Cero configuración, online |
-| System.Speech | Disponible | Offline, calidad antigua |
-| WhisperX local (WSL) | Disponible | Avanzado, NVIDIA + WSL |
-| `whisper.cpp` nativo | Disponible | Linux, sin WSL ni Python; ver [la guía](whispercpp.md) |
-| Google Cloud Speech-to-Text | Planeado | API key, online |
-| OpenAI (`gpt-4o-transcribe` / `whisper-1`) | Planeado | API key, online |
-| Deepgram / AssemblyAI | Planeado | API key, online |
+| Windows Voice Typing (Win+H) | Available | Zero setup, online |
+| System.Speech | Available | Offline, older quality |
+| Local WhisperX (WSL) | Available | Advanced, NVIDIA + WSL |
+| Native `whisper.cpp` | Available | Linux, no WSL or Python; see [the guide](whispercpp.md) |
+| Google Cloud Speech-to-Text | Planned | API key, online |
+| OpenAI (`gpt-4o-transcribe` / `whisper-1`) | Planned | API key, online |
+| Deepgram / AssemblyAI | Planned | API key, online |
 
-Para añadir un motor en la nube, la ventana ya graba el audio y lo envía por
-RPC. Solo hace falta:
+To add a cloud engine, the window already records audio and sends it over RPC.
+You only need:
 
-1. Un método RPC por motor (o un `transcribe({ engine, audio, ... })` genérico).
-2. La llamada al proveedor en el servidor.
-3. Los ajustes de API key e idioma.
-4. Mostrar el texto con `composer.insert()` o, si se quiere dictar hacia otra
-   app, copiarlo con `ctx.system.copy()`.
+1. One RPC method per engine (or a generic `transcribe({ engine, audio, ... })`).
+2. The provider call on the server.
+3. The API key and language settings.
+4. Show the text with `composer.insert()` or, if you want to dictate into another
+   app, copy it with `ctx.system.copy()`.
 
-Las claves de API no deben viajar al renderer: se guardan en el store del plugin
-o, mejor, en variables de entorno del servidor.
+API keys must not travel to the renderer: store them in the plugin's store or,
+better, in server environment variables.

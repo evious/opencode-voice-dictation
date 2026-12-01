@@ -1,47 +1,48 @@
-# Dictado por voz para OpenCode Desktop y TUI
+# Voice dictation for OpenCode Desktop and TUI
 
-Plugin de [OpenCode](https://opencode.ai) V2 que añade voz a la app de
-escritorio y a la TUI:
+An [OpenCode](https://opencode.ai) V2 plugin that adds voice to the desktop app
+and the TUI:
 
-- **Dictado**: pulsas la píldora y se abre el dictado de Windows 11 (Win+H),
-  que escribe en el prompt con su motor neuronal. También puedes usar el motor
-  offline `System.Speech` desde Ajustes.
-- **Lectura**: pulsa «Leer» y reproduce en voz alta la última respuesta.
-- **TUI**: `/dictado`, `/leer` y `/pausar` en la terminal. En Windows usa
-  Win+H; en Linux graba y transcribe con whisper.cpp. También `<leader>d`,
-  `<leader>v` y `<leader>p`.
-- **Dictado preciso**: por defecto delega en Windows Voice Typing (Win+H).
-- **Modo offline**: `System.Speech` sigue disponible como alternativa sin
-  conexión y sin depender del dictado de Windows.
-- **Linux nativo**: en Ubuntu, `whisper.cpp` transcribe en la CPU sin WSL ni
-  Python. Ver [la guía](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
-- **Sin portapapeles en Desktop**: la lectura usa `composer.insert()` en la
-  posición del cursor, sin robar el foco ni simular `Ctrl+V`. La TUI Linux puede
-  usar el portapapeles para insertar el dictado si no hay API de prompt.
-- **Lectura natural**: voces neuronales de Edge (45 en español), con respaldo
-  a las voces del sistema si no hay internet.
-- **WhisperX local (avanzado)**: dictado con WhisperX en WSL y GPU NVIDIA. Ver
-  [la guía](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
-- **Windows y Linux**: la app declara `os: ["windows", "linux"]` y muestra en
-  cada sistema solo los motores que existen.
+- **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
+  writing into the prompt with its neural engine. You can also use the offline
+  `System.Speech` engine from Settings.
+- **Read aloud**: press “Read” and the last response is spoken.
+- **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it uses
+  Win+H; on Linux it records and transcribes with whisper.cpp. Also
+  `<leader>d`, `<leader>v`, and `<leader>p`.
+- **Accurate dictation**: by default it delegates to Windows Voice Typing
+  (Win+H).
+- **Offline mode**: `System.Speech` remains available as an alternative with no
+  internet connection and without relying on Windows dictation.
+- **Native Linux**: on Ubuntu, `whisper.cpp` transcribes on the CPU without WSL
+  or Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
+- **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
+  position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
+  the clipboard to insert dictation when there is no prompt API.
+- **Natural speech**: Edge neural voices (45 Spanish voices), with fallback to
+  system voices when there is no internet.
+- **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
+  GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
+- **Windows and Linux**: the app declares `os: ["windows", "linux"]` and only
+  shows the engines available on each system.
 
-## Instalación rápida
+## Quick install
 
 ```bash
 opencode plugin add opencode-voice-dictation
 ```
 
-Reinicia OpenCode Desktop o la TUI. El plugin queda registrado en el
-`opencode.json` global del entorno donde ejecutes el comando.
+Restart OpenCode Desktop or the TUI. The plugin is registered in the global
+`opencode.json` of the environment where you run the command.
 
-Actualizar:
+Update:
 
 ```bash
 opencode plugin update opencode-voice-dictation
 ```
 
-También puedes instalarlo directamente desde el repositorio (el bundle `dist/`
-está commiteado):
+You can also install it directly from the repository (the `dist/` bundle is
+committed):
 
 ```bash
 opencode plugin add github:evious/opencode-voice-dictation
@@ -49,54 +50,60 @@ opencode plugin add github:evious/opencode-voice-dictation
 
 ## TUI (terminal)
 
-El paquete exporta una parte TUI para Windows y Linux. Dicta y escucha la
-última respuesta sin salir de la terminal:
+The package exports a TUI part for Windows and Linux. Dictate and listen to the
+last response without leaving the terminal:
 
-| Comando | Atajo | Acción |
+| Command | Shortcut | Action |
 | --- | --- | --- |
-| `/dictado` | `<leader>d` (`Ctrl+X`, luego `d`) | Windows: abre Win+H. Linux: graba y transcribe con whisper.cpp. |
-| `/leer` | `<leader>v` (`Ctrl+X`, luego `v`) | Lee la última respuesta. Si ya está leyendo, la detiene. |
-| `/pausar` | `<leader>p` (`Ctrl+X`, luego `p`) | Pausa o reanuda la lectura. También `/pausa`. |
-| `/ajustes-voz` | — | Menú de ajustes de la TUI: modelo, idioma, inserción, voz, velocidad, etc. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: opens Win+H. Linux: records and transcribes with whisper.cpp. |
+| `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
+| `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
+| `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu: model, language, insertion, voice, rate, etc. |
 
-Sobre el composer aparece una fila clicable:
+A clickable row appears above the composer:
 
 ```
-🎤 Dictar │ 🔊 Leer │ ⏸ Pausar
+🎤 Dictate │ 🔊 Read │ ⏸ Pause
 ```
 
-- `Dictar` graba/transcribe en Linux o abre Win+H en Windows.
-- `Leer` lee la última respuesta; si está leyendo, la detiene.
-- `Pausar` aparece mientras lee y pausa/reanuda.
-- Si la terminal no envía eventos de ratón, usa los comandos y atajos.
+- `Dictate` records/transcribes on Linux or opens Win+H on Windows.
+- `Read` reads the last response; if it is reading, stops it.
+- `Pause` appears while reading and pauses/resumes.
+- If the terminal does not send mouse events, use the commands and shortcuts.
 
-**Windows**: la lectura usa Edge y, si falla, System.Speech (SAPI). `/pausar`
-funciona con Edge; con SAPI no hay pausa real. El dictado delega en Win+H.
+The button labels follow the interface language selected in Settings. With the
+Spanish interface they are `🎤 Dictar │ 🔊 Leer │ ⏸ Pausar`.
 
-**Linux**: la TUI graba con `ffmpeg` (PulseAudio/ALSA) o `arecord`, transcribe
-con whisper.cpp por RPC e inserta el texto en el prompt. La lectura usa Edge y
-`ffplay`/`mpv`; si Edge falla, usa `spd-say` o `espeak-ng`. El servidor de
-OpenCode debe correr en Linux para que whisper.cpp esté disponible.
+**Windows**: read-aloud uses Edge and falls back to System.Speech (SAPI) if it
+fails. `/pausar` works with Edge; SAPI has no real pause. Dictation delegates to
+Win+H.
 
-Requisitos en Linux:
+**Linux**: the TUI records with `ffmpeg` (PulseAudio/ALSA) or `arecord`,
+transcribes with whisper.cpp over RPC, and inserts the text into the prompt.
+Read-aloud uses Edge and `ffplay`/`mpv`; if Edge fails, it uses `spd-say` or
+`espeak-ng`. The OpenCode server must run on Linux for whisper.cpp to be
+available.
+
+Linux requirements:
 
 ```bash
 sudo apt install -y ffmpeg xdotool xclip
-# opcional para la voz de respaldo:
+# optional, for the fallback voice:
 sudo apt install -y speech-dispatcher espeak-ng
 ```
 
-- `ffmpeg`: obligatorio para grabar y para whisper.cpp.
-- `xdotool` + `xclip`: inserción automática en X11. En Wayland: `wtype` +
+- `ffmpeg`: required for recording and for whisper.cpp.
+- `xdotool` + `xclip`: automatic insertion on X11. On Wayland: `wtype` +
   `wl-clipboard`.
-- `spd-say` o `espeak-ng`: lectura de respaldo sin Edge.
-- Modelo whisper.cpp descargado; si falta, la TUI ofrece descargarlo.
+- `spd-say` or `espeak-ng`: fallback read-aloud without Edge.
+- A downloaded whisper.cpp model; if it is missing, the TUI offers to download
+  it.
 
-**WSL**: funciona para grabar (WSLg/PulseAudio), transcribir y reproducir. Como
-Windows Terminal no es una ventana X11, la inserción usa el portapapeles de
-Windows + `SendKeys`, no `xdotool`.
+**WSL**: works for recording (WSLg/PulseAudio), transcription, and playback.
+Because Windows Terminal is not an X11 window, insertion uses the Windows
+clipboard + `SendKeys`, not `xdotool`.
 
-Opciones en `opencode.jsonc`:
+Options in `opencode.jsonc`:
 
 ```jsonc
 "plugins": [
@@ -114,31 +121,30 @@ Opciones en `opencode.jsonc`:
 ]
 ```
 
-- `insert`: `auto` (appendPrompt → xdotool/portapapeles), `type`, `clipboard` o
+- `insert`: `auto` (appendPrompt → xdotool/clipboard), `type`, `clipboard`, or
   `append`.
-- `engine`: `edge` o `system` (fuerza la voz local).
-- `maxSeconds`: límite de grabación (5–300).
-- `voice`, `rate`, `skipCode`: igual que en el GUI.
-- `locale`: idioma inicial de la interfaz (`auto`, `es`, `en`, `pt`). El
-  elegido en `/ajustes-voz` o en Desktop se comparte y tiene prioridad.
+- `engine`: `edge` or `system` (forces the local voice).
+- `maxSeconds`: recording limit (5–300).
+- `voice`, `rate`, `skipCode`: same as in the GUI.
+- `locale`: initial interface language (`auto`, `es`, `en`, `pt`). The value
+  chosen in `/ajustes-voz` or in Desktop is shared and takes precedence.
 
-También puedes cambiar estas opciones sin editar JSON con `/ajustes-voz`. El
-menú guarda en el store durable de la TUI; `opencode.jsonc` solo siembra los
-valores la primera vez. «Restablecer» vuelve a aplicar las opciones actuales de
-`opencode.jsonc`. Los ajustes de dictado y lectura de la TUI son independientes
-de los de OpenCode Desktop; el **idioma de la interfaz** no: se elige en
-`/ajustes-voz` → **Idioma de la interfaz** y es el mismo que en Desktop →
-Ajustes → Dictado por voz.
+You can also change these options without editing JSON from `/ajustes-voz`. The
+menu saves to the TUI's durable store; `opencode.jsonc` only seeds the values
+the first time. “Reset” applies the current `opencode.jsonc` options again. TUI
+dictation and read-aloud settings are independent from OpenCode Desktop; the
+**interface language** is not: choose it in `/ajustes-voz` → **Interface
+language**, and it is the same as Desktop → Settings → Voice dictation.
 
-### Dictados largos
+### Long dictations
 
-Si la TUI muestra `[Pasted ~N lines]` o «pegó N líneas», está compactando el
-pegado. Para ver todo el texto y corregirlo antes de enviar, edita el
-**`cli.json` de la TUI** (no `opencode.jsonc`):
+If the TUI shows `[Pasted ~N lines]` or “pasted N lines,” it is compacting the
+paste. To see the full text and correct it before sending, edit the **TUI's
+`cli.json`** (not `opencode.jsonc`):
 
 - Linux: `~/.config/opencode/cli.json`
-- Windows: `C:\Users\<usuario>\.config\opencode\cli.json`
-- Si usas `XDG_CONFIG_HOME`: `$XDG_CONFIG_HOME/opencode/cli.json`
+- Windows: `C:\Users\<user>\.config\opencode\cli.json`
+- If you use `XDG_CONFIG_HOME`: `$XDG_CONFIG_HOME/opencode/cli.json`
 
 ```json
 {
@@ -148,71 +154,71 @@ pegado. Para ver todo el texto y corregirlo antes de enviar, edita el
 }
 ```
 
-Se recarga en vivo, sin reiniciar la TUI. Si el archivo no existe, créalo con
-ese contenido. También puedes ver la ruta desde `/ajustes-voz` → **Ver texto
-completo al dictar**. El plugin no modifica ese archivo.
+It reloads live, without restarting the TUI. If the file does not exist, create
+it with that content. You can also see the path from `/ajustes-voz` → **Show
+full dictation text**. The plugin does not modify that file.
 
-Guía completa: [`docs/tui.md`](https://github.com/evious/opencode-voice-dictation/blob/main/docs/tui.md).
+Full guide: [`docs/tui.md`](https://github.com/evious/opencode-voice-dictation/blob/main/docs/tui.md).
 
-## Compatibilidad
+## Compatibility
 
-Probado con OpenCode Desktop **2.2.6** en Windows 11 y Ubuntu 24.04. La API de
-plugins GUI es experimental (`gui-experimental`) y puede cambiar entre versiones
-de OpenCode.
+Tested with OpenCode Desktop **2.2.6** on Windows 11 and Ubuntu 24.04. The GUI
+plugin API is experimental (`gui-experimental`) and may change between OpenCode
+versions.
 
-## Cómo funciona
+## How it works
 
 ```
-┌─ Ventana (Solid) ─────────────────────────────┐
+┌─ Window (Solid) ──────────────────────────────┐
 │ ComposerPill 🎤  →  ctx.main(Dictation).start │
 │         ↑                                     │
-│    evento "final"  →  composer.insert(texto)  │
+│    "final" event  →  composer.insert(text)    │
 └───────────────┬───────────────────────────────┘
-                │ Ipc (proceso main de Electron)
+                │ Ipc (Electron main process)
 ┌───────────────▼───────────────────────────────┐
 │ powershell.exe -File dictation-<hash>.ps1     │
 │   System.Speech + DictationGrammar            │
-│   una línea JSON por frase reconocida         │
+│   one JSON line per recognized phrase         │
 └───────────────────────────────────────────────┘
 ```
 
-El motor vive en el proceso `main` de Electron porque necesita
-`node:child_process`. La ventana solo pinta el estado y escribe el texto.
+The engine lives in Electron's `main` process because it needs
+`node:child_process`. The window only renders the state and writes the text.
 
-Con el motor por defecto (`Windows Voice Typing`) el flujo es más corto: la
-píldora enfoca el composer, el proceso `main` envía `Win+H` con `keybd_event`, y
-Windows escribe directamente en el campo. El plugin no transcribe ni toca el
-texto.
+With the default engine (`Windows Voice Typing`) the flow is shorter: the pill
+focuses the composer, the `main` process sends `Win+H` with `keybd_event`, and
+Windows writes directly into the field. The plugin does not transcribe or touch
+the text.
 
-En Linux el flujo es distinto: la ventana graba con `getUserMedia` +
-`MediaRecorder`, envía el audio por RPC y el servidor lo pasa a `ffmpeg`
-(16 kHz WAV) y a un `whisper-server` local que mantiene el modelo cargado.
+On Linux the flow is different: the window records with `getUserMedia` +
+`MediaRecorder`, sends the audio over RPC, and the server passes it to `ffmpeg`
+(16 kHz WAV) and to a local `whisper-server` that keeps the model loaded.
 
-## Requisitos
+## Requirements
 
 **Windows**
 
-- OpenCode Desktop en **Windows 10/11**.
-- Node.js 22 o superior para compilar (solo en desarrollo).
-- Un **paquete de idioma de reconocimiento de voz** instalado:
-  Configuración → Hora e idioma → Idioma y región → (idioma) → Opciones →
-  Reconocimiento de voz. No basta con el paquete de visualización.
-- Micrófono predeterminado configurado.
+- OpenCode Desktop on **Windows 10/11**.
+- Node.js 22 or newer to build (development only).
+- A **speech recognition language pack** installed:
+  Settings → Time & language → Language & region → (language) → Options →
+  Speech recognition. The display language pack alone is not enough.
+- A default microphone configured.
 
 **Linux (Ubuntu)**
 
 - OpenCode Desktop.
-- **ffmpeg obligatorio**: convierte la grabación WebM a WAV. El plugin lo
-  detecta y ofrece **Instalar ffmpeg** en Ajustes; si no puede, muestra el
-  comando. Instalación manual:
+- **ffmpeg required**: it converts the WebM recording to WAV. The plugin detects
+  it and offers **Install ffmpeg** in Settings; if it cannot, it shows the
+  command. Manual install:
   ```bash
   sudo apt install -y ffmpeg
   ```
-- `glibc` compatible con el binario oficial de `whisper.cpp` (Ubuntu 22.04+).
-- Micrófono accesible por la app. El primer dictado descarga el binario
-  (~10 MB) y el modelo (`base-q5_1`, 57 MB) desde Ajustes.
+- `glibc` compatible with the official `whisper.cpp` binary (Ubuntu 22.04+).
+- A microphone the app can access. The first dictation downloads the binary
+  (~10 MB) and the model (`base-q5_1`, 57 MB) from Settings.
 
-Comprobación rápida en PowerShell:
+Quick check in PowerShell:
 
 ```powershell
 Add-Type -AssemblyName System.Speech
@@ -220,19 +226,19 @@ Add-Type -AssemblyName System.Speech
   ForEach-Object { $_.Culture.Name }
 ```
 
-## Compilar
+## Build
 
 ```bash
 npm install
 npm run build
 ```
 
-Genera `dist/gui-experimental.cjs`. Para desarrollo, `npm run dev` reconstruye
-en cada cambio y OpenCode Desktop recarga el plugin solo.
+It generates `dist/gui-experimental.cjs`. For development, `npm run dev`
+rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
 
-## Instalación manual (desarrollo)
+## Manual install (development)
 
-1. Copia al lado de Windows una carpeta con:
+1. On the Windows side, copy a folder containing:
 
    ```
    voice-dictation/
@@ -241,300 +247,308 @@ en cada cambio y OpenCode Desktop recarga el plugin solo.
    └── src/index.ts
    ```
 
-   `node_modules` no hace falta: la parte servidor solo importa tipos y el
-   bundle usa los módulos que la app ya proporciona.
+   `node_modules` is not needed: the server part only imports types, and the
+   bundle uses the modules the app already provides.
 
-2. Añade la carpeta al `opencode.json` **global** de la app de escritorio
-   (`C:\Users\<usuario>\.config\opencode\opencode.json`):
+2. Add the folder to the desktop app's **global** `opencode.json`
+   (`C:\Users\<user>\.config\opencode\opencode.json`):
 
    ```jsonc
    {
-     "plugins": ["C:\\Users\\<usuario>\\opencode-plugins\\voice-dictation"]
+     "plugins": ["C:\\Users\\<user>\\opencode-plugins\\voice-dictation"]
    }
    ```
 
-   La app de escritorio solo lee plugins GUI del `opencode.json` global, no de
-   `cli.json`.
+   The desktop app only reads GUI plugins from the global `opencode.json`, not
+   from `cli.json`.
 
-3. Abre **Ajustes → Extensiones → Plugins** y comprueba que aparece
-   `voice-dictation`. Si no aparece, revisa la ruta y los logs de la app.
+3. Open **Settings → Extensions → Plugins** and check that `voice-dictation`
+   appears. If it does not, check the path and the app logs.
 
-> Si compilas en WSL, copia la carpeta a una ruta de Windows. La app no puede
-> cargar el bundle desde una ruta de Linux.
+> If you build in WSL, copy the folder to a Windows path. The app cannot load
+> the bundle from a Linux path.
 
-## Uso
+## Usage
 
-| Acción | Cómo |
+| Action | How |
 |---|---|
-| Empezar / parar dictado | Clic en la píldora 🎤 sobre el composer |
-| Atajo de dictado | `Ctrl+Shift+M` (configurable en Ajustes → Atajos) |
-| Comando de dictado | `/dictado` en el prompt |
-| Leer el último mensaje | Clic en la píldora «Leer», o `Ctrl+Shift+L` |
-| Comando de lectura | `/leer` en el prompt |
-| Ajustes | Ajustes → Dictado por voz, o paleta: "Ajustes de dictado por voz" |
+| Start / stop dictation | Click the 🎤 pill above the composer |
+| Dictation shortcut | `Ctrl+Shift+M` (configurable in Settings → Keybinds) |
+| Dictation command | `/dictado` in the prompt |
+| Read the last message | Click the “Read” pill, or press `Ctrl+Shift+L` |
+| Read command | `/leer` in the prompt |
+| Settings | Settings → Voice dictation, or the palette: “Voice dictation settings” |
 
-La píldora del micrófono muestra el estado: `Dictar`, `Iniciando…`,
-`Escuchando…` (System.Speech), `Dictando…` (Win+H) y `Reintentar dictado` si
-algo falla.
+The microphone pill shows the state: `Dictate`, `Starting…`, `Listening…`
+(System.Speech), `Dictating…` (Win+H), and `Retry dictation` if something fails.
+The labels follow the selected interface language.
 
-La píldora «Leer» cambia a `Leyendo…`. Mientras lee, al pulsarla se abre un
-menú con **Pausar / Reanudar**, **Leer de nuevo** y **Detener**. La pausa
-continúa exactamente donde se quedó. Dictar detiene la lectura y leer detiene el
-dictado, para que el micrófono no capture la voz del altavoz.
+The “Read” pill changes to `Reading…`. While reading, pressing it opens a menu
+with **Pause / Resume**, **Read again**, and **Stop**. Pause continues exactly
+where it left off. Dictating stops read-aloud and reading stops dictation, so
+the microphone does not capture the speaker's voice.
 
-El texto se inserta en la posición del cursor. Si ya hay texto y no termina en
-espacio, se añade uno de separación (configurable).
+Text is inserted at the cursor position. If there is already text and it does
+not end with a space, a separating space is added (configurable).
 
-## Motores de dictado
+## Dictation engines
 
-| Motor | Requisitos | Estado |
+| Engine | Requirements | Status |
 |---|---|---|
-| Windows Voice Typing (Win+H) | Windows 11, internet | Por defecto en Windows |
-| System.Speech | Windows, offline | Disponible |
-| WhisperX local (WSL) | WSL2 + Python + CUDA + NVIDIA | Avanzado · [guía](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
-| `whisper.cpp` nativo | Linux, CPU, descarga única | Por defecto en Linux · [guía](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
+| Windows Voice Typing (Win+H) | Windows 11, internet | Default on Windows |
+| System.Speech | Windows, offline | Available |
+| Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
+| Native `whisper.cpp` | Linux, CPU, one-time download | Default on Linux · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
 
-El motor se elige en **Ajustes → Dictado por voz → Motor de dictado**. En Linux
-solo aparece `whisper.cpp`; en Windows aparecen Win+H, System.Speech y WhisperX.
+Choose the engine in **Settings → Voice dictation → Dictation engine**. On Linux
+only `whisper.cpp` appears; on Windows you get Win+H, System.Speech, and
+WhisperX.
 
-WhisperX y whisper.cpp son los únicos que requieren instalación: WhisperX pide
-WSL2, un venv de Python con CUDA y una GPU NVIDIA; whisper.cpp se descarga desde
-los propios ajustes. Los motores en la nube del roadmap solo pedirán una API key.
+WhisperX and whisper.cpp are the only engines that require installation:
+WhisperX needs WSL2, a Python venv with CUDA, and an NVIDIA GPU; whisper.cpp is
+downloaded from Settings itself. The cloud engines on the roadmap will only
+require an API key.
 
-## Ajustes
+## Settings
 
-| Ajuste | Por defecto | Qué hace |
+| Setting | Default | What it does |
 |---|---|---|
-| Idioma de la interfaz | Automático | Español, English o Português. Es el mismo idioma en Desktop y TUI. Automático sigue el idioma de OpenCode en Desktop; en la TUI usa `locale` (por defecto español). |
-| Motor de dictado | Según el sistema | En Windows: Win+H, `System.Speech` o `WhisperX local (WSL)`. En Linux: `whisper.cpp`. |
-| Probar Win+H | — | Solo Windows. Envía el atajo y comprueba que Windows abre su barra de dictado. |
-| Idioma | `es-ES` | Solo para `System.Speech`. Reconocedor instalado en Windows. Si no existe el exacto, usa el mismo idioma base. |
-| Confianza mínima | 0,4 | Solo para `System.Speech`. Descarta resultados con menor confianza. |
-| Espacio antes del texto | Sí | Solo para `System.Speech`. Separa el dictado de lo que ya hay escrito. |
-| Enfocar el prompt al terminar | Sí | Solo para `System.Speech`. Mueve el cursor al prompt tras cada frase. |
-| Probar micrófono | — | Solo para `System.Speech`. Lista los idiomas instalados y comprueba el micrófono. |
-| Python del entorno | Ruta del venv de WhisperX | Solo WhisperX. Python del venv con `whisperx`. |
-| Modelo (WhisperX) | `large-v3-turbo` | Solo WhisperX. `large-v3` o `medium` si necesitas otra cosa. |
-| Idioma (WhisperX) | Automático | Solo WhisperX. Autodetección o `es`, `en`, `pt`. |
-| Comprobar WhisperX | — | Arranca el worker y valida GPU/modelo. |
-| Modelo (whisper.cpp) | `base-q5_1` | Solo Linux. `base-q5_1` (57 MB) o `small-q5_1` (180 MB, más preciso). |
-| Idioma (whisper.cpp) | Automático | Solo Linux. Autodetección o `es`, `en`, `pt`. |
-| ffmpeg | — | Solo Linux. Indica si está instalado y ofrece **Instalar ffmpeg** con el diálogo de contraseña del sistema. |
-| Descargar motor | — | Solo Linux. Baja el binario oficial y el modelo a `~/.local/share/opencode-voice-dictation`. |
-| Comprobar whisper.cpp | — | Solo Linux. Indica si el servidor y el modelo están instalados. |
+| Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
+| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, or `Local WhisperX (WSL)`. On Linux: `whisper.cpp`. |
+| Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
+| Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
+| Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
+| Space before text | Yes | `System.Speech` only. Separates the dictation from what is already written. |
+| Focus the prompt when done | Yes | `System.Speech` only. Moves the cursor to the prompt after each phrase. |
+| Test microphone | — | `System.Speech` only. Lists installed languages and checks the microphone. |
+| Environment Python | WhisperX venv path | WhisperX only. Python from the venv that has `whisperx`. |
+| Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |
+| Language (WhisperX) | Automatic | WhisperX only. Auto-detect or `es`, `en`, `pt`. |
+| Check WhisperX | — | Starts the worker and validates the GPU/model. |
+| Model (whisper.cpp) | `base-q5_1` | Linux only. `base-q5_1` (57 MB) or `small-q5_1` (180 MB, more accurate). |
+| Language (whisper.cpp) | Automatic | Linux only. Auto-detect or `es`, `en`, `pt`. |
+| ffmpeg | — | Linux only. Shows whether it is installed and offers **Install ffmpeg** with the system password dialog. |
+| Download engine | — | Linux only. Downloads the official binary and the model to `~/.local/share/opencode-voice-dictation`. |
+| Check whisper.cpp | — | Linux only. Shows whether the server and model are installed. |
 
-### Lectura en voz alta
+### Read aloud
 
-| Ajuste | Por defecto | Qué hace |
+| Setting | Default | What it does |
 |---|---|---|
-| Motor de voz | Edge neural (online) | Voces neuronales de Edge, mucho más naturales. `Sistema` usa las voces SAPI instaladas, sin conexión. |
-| Voz | Ximena (es-ES) | 45 voces en español, agrupadas por acento (España, México, Argentina, Colombia, Chile…). |
-| Velocidad | 1× | 0,8×, 1×, 1,2× o 1,5×. |
-| Ignorar bloques de código | Sí | Lee solo la prosa; omite código, rutas y comandos. |
-| Probar voz | — | Lee una frase corta con la configuración actual. |
+| Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. |
+| Voice | Ximena (es-ES) | 45 Spanish voices, grouped by accent (Spain, Mexico, Argentina, Colombia, Chile…). |
+| Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
+| Skip code blocks | Yes | Reads only prose; skips code, paths, and commands. |
+| Test voice | — | Reads a short sentence with the current configuration. |
 
-Edge neural usa la API de lectura de Microsoft Edge: es gratis y no necesita
-clave, pero **requiere internet** y el texto se envía a Microsoft. Si falla, el
-plugin usa automáticamente la voz del sistema.
+Edge neural uses Microsoft Edge's read-aloud API: it is free and needs no key,
+but **it requires internet** and sends the text to Microsoft. If it fails, the
+plugin automatically uses the system voice.
 
-La lectura limpia el Markdown antes de hablar: quita fences, backticks,
-negritas, encabezados, viñetas y convierte `[texto](url)` en `texto`. Trocea el
-texto por frases para poder detenerse rápido.
+Read-aloud cleans Markdown before speaking: it removes fences, backticks, bold
+markers, headings, and bullets, and turns `[text](url)` into `text`. It splits
+the text into sentences so it can stop quickly.
 
-La pausa usa `speechSynthesis.pause()` / `resume()`. Con el motor de respaldo de
-PowerShell (SAPI) no hay pausa real: el menú muestra solo «Leer de nuevo» y
-«Detener».
+Pause uses `speechSynthesis.pause()` / `resume()`. With the PowerShell fallback
+engine (SAPI) there is no real pause: the menu only shows **Read again** and
+**Stop**.
 
-## Permisos
+## Permissions
 
-El plugin funciona en local salvo lo que elijas y use red:
+The plugin works locally except for what you choose and what uses the network:
 
-- **WhisperX**: escribe el audio en `%TEMP%\opencode-voice-dictation`, lo pasa a
-  WSL y ejecuta el worker con tu venv. El audio no sale del equipo.
-- **whisper.cpp**: escribe el audio en `%TEMP%`, lo convierte con `ffmpeg` y lo
-  envía a un servidor local en `127.0.0.1`. El audio no sale del equipo. La
-  primera vez descarga el binario y el modelo desde GitHub/Hugging Face.
-- **Edge**: envía el texto a Microsoft para sintetizar la voz (online).
-- **Futuros motores en la nube**: enviarán el audio al proveedor que configures.
+- **WhisperX**: writes the audio to `%TEMP%\opencode-voice-dictation`, passes it
+  to WSL, and runs the worker with your venv. The audio never leaves the
+  computer.
+- **whisper.cpp**: writes the audio to `%TEMP%`, converts it with `ffmpeg`, and
+  sends it to a local server on `127.0.0.1`. The audio never leaves the
+  computer. The first time it downloads the binary and model from GitHub/Hugging
+  Face.
+- **Edge**: sends the text to Microsoft to synthesize the voice (online).
+- **Future cloud engines**: will send the audio to the provider you configure.
 
-En **Windows**, para el dictado/lectura:
+On **Windows**, for dictation/read-aloud:
 
-- Escribe un script `dictation-<hash>.ps1` o `speak-<hash>.ps1` en
+- It writes a `dictation-<hash>.ps1` or `speak-<hash>.ps1` script to
   `%TEMP%\opencode-voice-dictation`.
-- Ejecuta `powershell.exe` con ese script.
-- El script abre el micrófono (`System.Speech`) y, al leer, el altavoz.
+- It runs `powershell.exe` with that script.
+- The script opens the microphone (`System.Speech`) and, for read-aloud, the
+  speaker.
 
-Por eso Windows y antivirus como Kaspersky pueden pedir permiso la primera vez:
-es esperado. Elige **Permitir ahora** y marca **Recordar mi elección**. Si
-bloqueas el micrófono, verás el aviso «No hay ningún micrófono disponible».
+That is why Windows and antivirus tools such as Kaspersky may ask for permission
+the first time: this is expected. Choose **Allow now** and check **Remember my
+choice**. If you block the microphone, you will see the “No microphone is
+available” message.
 
-En **Linux**, la app abre el micrófono con `getUserMedia`; el navegador/Electron
-puede pedir permiso la primera vez. El servidor solo ejecuta `ffmpeg` y el
-binario descargado. Si falta `ffmpeg` y pulsas **Instalar ffmpeg**, se ejecuta
-`pkexec`/`apt-get` con el diálogo de contraseña del sistema; el plugin nunca
-guarda esa contraseña.
+On **Linux**, the app opens the microphone with `getUserMedia`; the
+browser/Electron may ask for permission the first time. The server only runs
+`ffmpeg` and the downloaded binary. If `ffmpeg` is missing and you press
+**Install ffmpeg**, it runs `pkexec`/`apt-get` with the system password dialog;
+the plugin never stores that password.
 
-## Solución de problemas
+## Troubleshooting
 
-| Síntoma | Causa / solución |
+| Symptom | Cause / solution |
 |---|---|
-| Al pulsar «Dictar» no aparece la barra de Windows | Abre Ajustes → Dictado por voz → **Probar Win+H**. Si tampoco aparece, revisa Configuración → Accesibilidad → Dictado por voz, y que Kaspersky no esté bloqueando la combinación sintética. |
-| Win+H se abre pero no escribe en el prompt | Haz clic en el cuadro de texto antes de dictar; el plugin enfoca el composer, pero otra ventana pudo robar el foco. |
-| Quiero dictado sin Win+H | Cambia **Motor de dictado** a `System.Speech (offline)`. |
-| «El idioma de reconocimiento es-ES no está instalado» | Solo afecta a `System.Speech`. Instala el paquete de **reconocimiento** de voz, no solo el de visualización. |
-| «Windows no tiene ningún reconocedor de voz instalado» | Mismo caso: no hay ningún idioma de voz instalado. |
-| «No hay ningún micrófono disponible» | Revisa Configuración → Sistema → Sonido → Entrada y el micrófono predeterminado. |
-| El motor se detiene inesperadamente | Otro proceso puede estar usando el micrófono en modo exclusivo. Ejecuta la prueba de micrófono en Ajustes. |
-| La píldora no aparece | Comprueba que el plugin está en el `opencode.json` global, que la app corre en Windows/Linux y que el plugin figura como cargado en Ajustes → Extensiones → Plugins. |
-| No transcribe nada | Sube el nivel de entrada del micrófono y, en `System.Speech`, baja la confianza mínima a 0,2. |
-| «El sistema no tiene voces instaladas para la lectura» | Instala una voz del sistema, o usa Edge (online). El plugin prueba las voces de Chromium y cae a SAPI en Windows si no hay. |
-| La lectura se corta o no suena | Prueba «Probar voz» en Ajustes; si suena ahí, el problema es el dispositivo de salida de la app. |
-| «Abre una conversación para leer su último mensaje» | En Home o en un chat nuevo sin mensajes no hay respuesta que leer. |
-| WhisperX se queda en «Transcribiendo…» | El worker no arrancó. Mira el toast: ruta del Python, CUDA o token de Hugging Face. Guía: <https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md>. |
-| whisper.cpp dice «not installed» | Entra en Ajustes → Dictado por voz → **Descargar motor**. Requiere internet la primera vez. |
-| Falta ffmpeg o falla la conversión del audio | Ajustes → Dictado por voz → whisper.cpp → **Instalar ffmpeg**, o ejecuta `sudo apt install -y ffmpeg`. El motor no puede transcribir sin ffmpeg. |
-| whisper.cpp falla al arrancar | Comprueba que `ffmpeg` está en el `PATH` (`ffmpeg -version`) y que el binario es compatible con tu `glibc` (Ubuntu 22.04+). |
-| whisper.cpp tarda mucho | Usa `base-q5_1` en portátiles modestos; `small-q5_1` necesita más CPU y memoria. La primera transcripción carga el modelo. |
-| El dictado se ve como «pegó N líneas» o `[Pasted ~N lines]` | Es el resumen de pegado de la TUI. Pon `"prompt": { "paste": "full" }` en `~/.config/opencode/cli.json` (Windows: `C:\Users\<usuario>\.config\opencode\cli.json`). Se recarga en vivo. |
-| El RPC devuelve 400 o no cargan las voces de Edge | El plugin server no cargó: Ajustes → Extensiones → Plugins → **Reload**, o reinicia el servicio. |
-| WhisperX pide token de Hugging Face | `huggingface-cli login` y acepta los términos del modelo de VAD de `pyannote`. |
+| The Windows bar does not appear when I press “Dictate” | Open Settings → Voice dictation → **Test Win+H**. If it still does not appear, check Settings → Accessibility → Voice typing, and make sure Kaspersky is not blocking the synthetic shortcut. |
+| Win+H opens but does not type into the prompt | Click the text box before dictating; the plugin focuses the composer, but another window may have stolen focus. |
+| I want dictation without Win+H | Change **Dictation engine** to `System.Speech (offline)`. |
+| “The speech recognition language es-ES is not installed” | Affects `System.Speech` only. Install the **speech recognition** language pack, not just the display pack. |
+| “Windows has no speech recognizer installed” | Same case: there is no speech language installed. |
+| “No microphone is available” | Check Settings → System → Sound → Input and the default microphone. |
+| The engine stops unexpectedly | Another process may be using the microphone in exclusive mode. Run the microphone test in Settings. |
+| The pill does not appear | Check that the plugin is in the global `opencode.json`, that the app runs on Windows/Linux, and that the plugin is loaded in Settings → Extensions → Plugins. |
+| Nothing is transcribed | Raise the microphone input level and, with `System.Speech`, lower the minimum confidence to 0.2. |
+| “The system has no voices installed for read-aloud” | Install a system voice, or use Edge (online). The plugin tries Chromium voices and falls back to SAPI on Windows. |
+| Read-aloud cuts off or has no sound | Try “Test voice” in Settings; if it plays there, the problem is the app's output device. |
+| “Open a conversation to read its last message” | On Home or in a new chat with no messages there is no response to read. |
+| WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md>. |
+| whisper.cpp says “not installed” | Go to Settings → Voice dictation → **Download engine**. It requires internet the first time. |
+| ffmpeg is missing or audio conversion fails | Settings → Voice dictation → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
+| whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
+| whisper.cpp is very slow | Use `base-q5_1` on modest laptops; `small-q5_1` needs more CPU and memory. The first transcription loads the model. |
+| Dictation appears as “pasted N lines” or `[Pasted ~N lines]` | This is the TUI's paste summary. Set `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` (Windows: `C:\Users\<user>\.config\opencode\cli.json`). It reloads live. |
+| The RPC returns 400 or Edge voices do not load | The server plugin did not load: Settings → Extensions → Plugins → **Reload**, or restart the service. |
+| WhisperX asks for a Hugging Face token | Run `huggingface-cli login` and accept the terms of the `pyannote` VAD model. |
 
-Los errores del plugin se registran en el log de OpenCode Desktop; los `toast`
-de la app muestran los más importantes.
+Plugin errors are logged in the OpenCode Desktop log; the app's toasts show the
+most important ones.
 
-## Limitaciones
+## Limitations
 
-- La API de plugins GUI es **experimental** (`gui-experimental`) y puede
-  cambiar entre versiones de OpenCode.
-- `System.Speech` no añade puntuación ni mayúsculas automáticamente y su
-  precisión es inferior a Whisper o al dictado nativo de Windows 11.
-- **WhisperX local** requiere WSL2, Python, CUDA y una GPU NVIDIA. No es
-  portable: es un motor avanzado para equipos ya preparados.
-- El primer dictado con WhisperX tarda 10–30 s porque carga el modelo en la GPU;
-  los siguientes son rápidos.
-- **whisper.cpp** usa la CPU. En un portátil muy modesto `base-q5_1` va en tiempo
-  real o algo más lento; `small-q5_1` mejora la precisión a cambio de CPU y
-  memoria. No hay GPU por ahora.
-- El binario oficial de `whisper.cpp` es para Ubuntu (glibc reciente). En
-  distros antiguas o arquitecturas raras habría que compilarlo a mano.
-- El primer uso descarga ~10 MB de binario y 57–180 MB de modelo. Después
-  funciona sin internet.
-- El modo Win+H envía la combinación con `keybd_event`. Kaspersky o la
-  protección UIPI de Windows pueden bloquearla; en ese caso usa `System.Speech`.
-- Con Win+H el texto lo escribe Windows en el campo enfocado: el plugin no
-  puede descartarlo si cambias de sesión ni limpiarlo.
-- No hay resultados parciales con `System.Speech` ni con whisper.cpp: el texto
-  aparece al terminar la grabación.
-- La lectura usa las voces del sistema; si Electron no las expone, en Windows el
-  respaldo por PowerShell usa las voces SAPI, con una latencia de arranque de
-  ~0,5 s. En Linux, si no hay voces del sistema, usa Edge (online).
-- La lectura empieza con el mensaje tal como esté en ese momento: si el agente
-  sigue escribiendo, leerá la versión parcial.
-- Una sola dictación a la vez (hay un micrófono). Si empiezas en otra ventana,
-  la anterior se detiene.
-- Si cambias de sesión durante el dictado, el texto se descarta con un aviso
-  para no escribirlo en la sesión equivocada.
+- The GUI plugin API is **experimental** (`gui-experimental`) and may change
+  between OpenCode versions.
+- `System.Speech` does not add punctuation or capitalization automatically, and
+  its accuracy is lower than Whisper or Windows 11 native dictation.
+- **Local WhisperX** requires WSL2, Python, CUDA, and an NVIDIA GPU. It is not
+  portable: it is an advanced engine for machines that are already set up.
+- The first dictation with WhisperX takes 10–30 s because it loads the model
+  into the GPU; later ones are fast.
+- **whisper.cpp** uses the CPU. On a very modest laptop `base-q5_1` runs in real
+  time or slightly slower; `small-q5_1` improves accuracy at the cost of CPU and
+  memory. There is no GPU support yet.
+- The official `whisper.cpp` binary is for Ubuntu (recent glibc). On older
+  distros or unusual architectures you would have to compile it by hand.
+- The first use downloads ~10 MB of binary and 57–180 MB of model. After that it
+  works without internet.
+- Win+H mode sends the shortcut with `keybd_event`. Kaspersky or Windows UIPI
+  protection may block it; in that case use `System.Speech`.
+- With Win+H, Windows writes the text into the focused field: the plugin cannot
+  discard it if you change sessions or clean it up.
+- There are no partial results with `System.Speech` or whisper.cpp: the text
+  appears when recording finishes.
+- Read-aloud uses the system voices; if Electron does not expose them, on
+  Windows the PowerShell fallback uses SAPI voices, with a startup latency of
+  ~0.5 s. On Linux, if there are no system voices, it uses Edge (online).
+- Read-aloud starts with the message as it is at that moment: if the agent is
+  still writing, it reads the partial version.
+- One dictation at a time (there is one microphone). If you start in another
+  window, the previous one stops.
+- If you change sessions during dictation, the text is discarded with a warning
+  so it is not written into the wrong session.
 
-El dictado vive en `src/gui` (Win+H y System.Speech) y en el servidor
-(`src/whisper` para WhisperX, `src/whispercpp` para Linux y `src/edge.ts` para la
-lectura). Para añadir un motor nuevo, consulta la sección siguiente.
+Dictation lives in `src/gui` (Win+H and System.Speech) and in the server
+(`src/whisper` for WhisperX, `src/whispercpp` for Linux, and `src/edge.ts` for
+read-aloud). To add a new engine, see the next section.
 
-## Añadir un motor de dictado nuevo
+## Adding a new dictation engine
 
-La ventana ya graba el audio (`getUserMedia` + `MediaRecorder`) y lo envía por
-RPC al servidor. Eso es reutilizable para cualquier motor: local o en la nube.
+The window already records audio (`getUserMedia` + `MediaRecorder`) and sends it
+over RPC to the server. That is reusable for any engine: local or cloud.
 
-1. **Contrato RPC** (`src/rpc.ts`): añade un método
-   `transcribe({ audio, mime, language, ... })` o uno por motor.
-2. **Servidor** (`src/index.ts`): implementa el método. Para la nube, llama al
-   proveedor desde el servidor, nunca desde la ventana.
-3. **Capacidades** (`src/index.ts`): añade el motor a la lista que devuelve
-   `capabilities` para que la ventana lo ofrezca solo donde exista.
-4. **Ajustes** (`src/gui/settings.tsx`): añade el motor al selector y sus campos
-   (API key, idioma, modelo).
-5. **Ventana** (`src/gui/window.tsx`): enruta el modo del motor a la grabación y
-   al RPC; inserta con `composer.insert()` o copia con `ctx.system.copy()` si
-   quieres dictar hacia otra app.
+1. **RPC contract** (`src/rpc.ts`): add a
+   `transcribe({ audio, mime, language, ... })` method, or one per engine.
+2. **Server** (`src/index.ts`): implement the method. For the cloud, call the
+   provider from the server, never from the window.
+3. **Capabilities** (`src/index.ts`): add the engine to the list returned by
+   `capabilities` so the window only offers it where it exists.
+4. **Settings** (`src/gui/settings.tsx`): add the engine to the selector and its
+   fields (API key, language, model).
+5. **Window** (`src/gui/window.tsx`): route the engine mode to recording and the
+   RPC; insert with `composer.insert()` or copy with `ctx.system.copy()` if you
+   want to dictate into another app.
 
-Proveedores previstos:
+Planned providers:
 
-- **Google Cloud Speech-to-Text**: cuenta de servicio o API key,
-  `@google-cloud/speech`, audio `WEBM_OPUS` o `LINEAR16` 16 kHz.
-- **OpenAI**: `gpt-4o-transcribe` o `whisper-1`,
+- **Google Cloud Speech-to-Text**: service account or API key,
+  `@google-cloud/speech`, `WEBM_OPUS` or 16 kHz `LINEAR16` audio.
+- **OpenAI**: `gpt-4o-transcribe` or `whisper-1`,
   `POST /v1/audio/transcriptions`, API key.
 - **Deepgram / AssemblyAI**: `POST /v1/listen`, API key.
 
-`whisper.cpp` ya está implementado en `src/whispercpp/server.ts` como referencia
-de un motor local: descarga, proceso persistente, conversión de audio y RPC.
+`whisper.cpp` is already implemented in `src/whispercpp/server.ts` as a reference
+for a local engine: download, persistent process, audio conversion, and RPC.
 
-Las claves de API no deben viajar al renderer. Guárdalas en el store del plugin
-o, mejor, en variables de entorno del servidor.
+API keys must not travel to the renderer. Store them in the plugin's store or,
+better, in server environment variables.
 
-## Desarrollo
+## Development
 
 ```
 src/
-├── index.ts                 Parte servidor: registra los RPC y capabilities
-├── rpc.ts                   Contrato RPC compartido (voces, síntesis, dictado)
-├── edge.ts                  Voces y síntesis de Edge (servidor)
-├── speech-text.ts           Limpieza de Markdown y troceado compartido
-├── sapi-speech.ts           Voz SAPI y listado de voces (Windows)
-├── speak-script.ts          Script de PowerShell para SAPI
-├── win-h.ts                 Atajo Win+H y script
+├── index.ts                 Server part: registers RPCs and capabilities
+├── rpc.ts                   Shared RPC contract (voices, synthesis, dictation)
+├── edge.ts                  Edge voices and synthesis (server)
+├── speech-text.ts           Shared Markdown cleanup and chunking
+├── sapi-speech.ts           SAPI voice and voice listing (Windows)
+├── speak-script.ts          PowerShell script for SAPI
+├── win-h.ts                 Win+H shortcut and script
 ├── whisper/
-│   ├── server.ts            Worker persistente, spawn WSL/Node, timeouts
-│   └── worker.py            WhisperX en la GPU; protocolo JSON por stdin/stdout
+│   ├── server.ts            Persistent worker, WSL/Node spawn, timeouts
+│   └── worker.py            WhisperX on the GPU; JSON protocol over stdin/stdout
 ├── whispercpp/
-│   └── server.ts            Linux: descarga, whisper-server persistente, ffmpeg
-├── tui.ts                   Entrada ./tui: comandos y despacho por plataforma
+│   └── server.ts            Linux: download, persistent whisper-server, ffmpeg
+├── tui.ts                   ./tui entry: commands and platform dispatch
 ├── tui/
-│   ├── player.ts            Reproducción WinRT (Windows)
-│   ├── insert.ts            Inserción: appendPrompt/xdotool/portapapeles/WSL
-│   ├── status.tsx           Botones Dictar/Leer/Pausar en el composer
+│   ├── i18n.ts              TUI catalog: Spanish, English, Portuguese
+│   ├── player.ts            WinRT playback (Windows)
+│   ├── insert.ts            Insertion: appendPrompt/xdotool/clipboard/WSL
+│   ├── status.tsx           Dictate/Read/Pause buttons above the composer
 │   └── linux/
-│       ├── dictation.ts     Grabación ffmpeg/arecord y WAV
-│       └── playback.ts      ffplay/mpv y respaldo spd-say/espeak
-├── gui.tsx                  Entrada ./gui-experimental
+│       ├── dictation.ts     ffmpeg/arecord recording and WAV
+│       └── playback.ts      ffplay/mpv and spd-say/espeak fallback
+├── gui.tsx                  ./gui-experimental entry
 └── gui/
-    ├── definition.ts        os, stores, i18n es/en
-    ├── contract.ts          Ipc: dictado y lectura
-    ├── window.tsx           Píldoras, comandos e inserción de texto
-    ├── errors.ts            Extrae el mensaje real de los errores RPC
-    ├── recorder.ts          getUserMedia + MediaRecorder para WhisperX/whisper.cpp
-    ├── main.ts              Dictado Win+H / System.Speech y voz SAPI
-    ├── speak.ts             Limpieza de Markdown, troceado, Edge y speechSynthesis
-    ├── settings.tsx         Página de ajustes
+    ├── definition.ts        os, stores, i18n es/en/pt
+    ├── i18n.ts              Plugin catalog translator and forced locale
+    ├── contract.ts          Ipc: dictation and read-aloud
+    ├── window.tsx           Pills, commands, and text insertion
+    ├── errors.ts            Extracts the real message from RPC errors
+    ├── recorder.ts          getUserMedia + MediaRecorder for WhisperX/whisper.cpp
+    ├── main.ts              Win+H / System.Speech dictation and SAPI voice
+    ├── speak.ts             Markdown cleanup, chunking, Edge, and speechSynthesis
+    ├── settings.tsx         Settings page
     └── engines/
-        ├── script.ts        Script de PowerShell para el dictado
-        └── system-speech.ts Spawn, parseo de JSON, diagnose, taskkill
+        ├── script.ts        PowerShell script for dictation
+        └── system-speech.ts Spawn, JSON parsing, diagnose, taskkill
 ```
 
-Guías:
+Guides:
 
-- TUI (Windows, Linux y WSL): [`docs/tui.md`](docs/tui.md).
+- TUI (Windows, Linux, and WSL): [`docs/tui.md`](docs/tui.md).
 - WhisperX (Windows + WSL): [`docs/whisperx.md`](docs/whisperx.md).
-- whisper.cpp (Linux nativo): [`docs/whispercpp.md`](docs/whispercpp.md).
+- whisper.cpp (native Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
 
-`npm run typecheck` valida los tipos, `npm run build` genera el bundle CJS y
-`npm test` ejecuta los tests de texto, TUI Windows, TUI Linux y el smoke test
-(`test/smoke.cjs`): simula el host de la app, un `powershell.exe` falso, la API
-de voz del navegador, el RPC de Edge y las grabadoras de WhisperX/whisper.cpp
-para comprobar dictado, lectura, limpieza de Markdown, pausa, cancelación,
-fallback, cambio de motor por sistema y errores.
+`npm run typecheck` validates the types, `npm run build` generates the CJS
+bundle, and `npm test` runs the text, Windows TUI, Linux TUI, and smoke tests
+(`test/smoke.cjs`): it simulates the app host, a fake `powershell.exe`, the
+browser speech API, the Edge RPC, and the WhisperX/whisper.cpp recorders to
+check dictation, read-aloud, Markdown cleanup, pause, cancellation, fallback,
+platform engine switching, and errors.
 
-## Publicar
+## Publishing
 
-Mantenedores:
+Maintainers:
 
 ```bash
 npm login
-npm version patch   # o minor / major
+npm version patch   # or minor / major
 npm publish
 git push --tags
 ```
 
-El workflow de release publica en npm al empujar un tag `v*`. Configura el
-secreto `NPM_TOKEN` en GitHub, o usa Trusted Publishing con OIDC.
+The release workflow publishes to npm when a `v*` tag is pushed. Configure the
+`NPM_TOKEN` secret in GitHub, or use Trusted Publishing with OIDC.
