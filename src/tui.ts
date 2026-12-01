@@ -325,7 +325,7 @@ export default Plugin.define({
         prepared = true
         return true
       } catch (error) {
-        toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
+        toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: tr(errorMessage(error)) }), "error")
         return false
       }
     }
@@ -371,7 +371,7 @@ export default Plugin.define({
         else if (extra) toast(`${tr("Dictado insertado.")}${extra}`, "info")
         else toast("Dictado insertado.", "success")
       } catch (error) {
-        toast(tr("No se pudo transcribir: {error}", { error: errorMessage(error) }), "error")
+        toast(tr("No se pudo transcribir: {error}", { error: tr(errorMessage(error)) }), "error")
       } finally {
         transcribing = false
         status?.setMode("idle")
@@ -406,7 +406,7 @@ export default Plugin.define({
         toast(tr("Grabando… Pulsa /dictado otra vez para parar (máx. {seconds}s).", { seconds: maxSeconds }), "info")
       } catch (error) {
         status?.setMode("idle")
-        toast(tr("No se pudo grabar: {error}", { error: errorMessage(error) }), "error")
+        toast(tr("No se pudo grabar: {error}", { error: tr(errorMessage(error)) }), "error")
       }
     }
 
@@ -417,7 +417,7 @@ export default Plugin.define({
         await sendVoiceTypingShortcut()
         toast("Dictado de Windows abierto. Habla y el texto aparecerá en el prompt.", "info")
       } catch (error) {
-        toast(tr("No se pudo abrir el dictado: {error}", { error: errorMessage(error) }), "error")
+        toast(tr("No se pudo abrir el dictado: {error}", { error: tr(errorMessage(error)) }), "error")
       }
     }
 
@@ -530,7 +530,7 @@ export default Plugin.define({
         await speakSystem(cleaned, current)
       } catch (error) {
         if (current === generation) {
-          toast(tr("No se pudo leer la respuesta: {error}", { error: errorMessage(error) }), "error")
+          toast(tr("No se pudo leer la respuesta: {error}", { error: tr(errorMessage(error)) }), "error")
         }
       } finally {
         if (current === generation) {
@@ -846,7 +846,7 @@ export default Plugin.define({
               ].join("\n"),
             })
           } catch (error) {
-            toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
+            toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: tr(errorMessage(error)) }), "error")
           }
           continue
         }
@@ -873,7 +873,7 @@ export default Plugin.define({
               toast(tr("No se pudo instalar whisper.cpp: {error}", { error: result.error }), "error")
             }
           } catch (error) {
-            toast(tr("No se pudo instalar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
+            toast(tr("No se pudo instalar whisper.cpp: {error}", { error: tr(errorMessage(error)) }), "error")
           }
           continue
         }
@@ -899,7 +899,7 @@ export default Plugin.define({
               toast(tr("No se pudo instalar ffmpeg: {error}.{command}", { error: result.error, command }), "error")
             }
           } catch (error) {
-            toast(tr("No se pudo instalar ffmpeg: {error}", { error: errorMessage(error) }), "error")
+            toast(tr("No se pudo instalar ffmpeg: {error}", { error: tr(errorMessage(error)) }), "error")
           }
           continue
         }

@@ -141,6 +141,18 @@ const en: Record<string, string> = {
   "Motor/modelo: {state}": "Engine/model: {state}",
   "Cómo mostrar todas las líneas": "How to show all the lines",
   "No se pudo guardar el idioma compartido.": "Could not save the shared language.",
+  "El prompt de la TUI no admite insertar texto directamente.": "The TUI prompt cannot receive text directly.",
+  "La inserción automática solo está implementada en Linux y WSL.": "Automatic insertion is only implemented on Linux and WSL.",
+  "No encontré powershell.exe para copiar al portapapeles de Windows.": "Could not find powershell.exe to copy to the Windows clipboard.",
+  "No pude copiar el texto al portapapeles de Windows.": "Could not copy the text to the Windows clipboard.",
+  "Texto copiado. Pégalo con Ctrl+Shift+V.": "Text copied. Paste it with Ctrl+Shift+V.",
+  "Si no aparece en el prompt, pégalo con Ctrl+Shift+V.": "If it does not appear in the prompt, paste it with Ctrl+Shift+V.",
+  "Instala wtype para insertar texto en Wayland.": "Install wtype to insert text on Wayland.",
+  "Instala wl-clipboard o wtype para insertar texto en Wayland.": "Install wl-clipboard or wtype to insert text on Wayland.",
+  "Instala xdotool para insertar texto automáticamente en X11.": "Install xdotool to insert text automatically on X11.",
+  "Instala xdotool, xclip o xsel para insertar texto en X11.": "Install xdotool, xclip or xsel to insert text on X11.",
+  "No hay un entorno gráfico (DISPLAY/WAYLAND_DISPLAY) para insertar el texto.": "There is no graphical environment (DISPLAY/WAYLAND_DISPLAY) to insert the text.",
+  "No se grabó audio. Revisa el micrófono y el dispositivo de entrada.": "No audio was recorded. Check the microphone and input device.",
 }
 
 const pt: Record<string, string> = {
@@ -286,6 +298,18 @@ const pt: Record<string, string> = {
   "Motor/modelo: {state}": "Motor/modelo: {state}",
   "Cómo mostrar todas las líneas": "Como mostrar todas as linhas",
   "No se pudo guardar el idioma compartido.": "Não foi possível salvar o idioma compartilhado.",
+  "El prompt de la TUI no admite insertar texto directamente.": "O prompt da TUI não aceita inserir texto diretamente.",
+  "La inserción automática solo está implementada en Linux y WSL.": "A inserção automática só está implementada no Linux e no WSL.",
+  "No encontré powershell.exe para copiar al portapapeles de Windows.": "Não encontrei powershell.exe para copiar para a área de transferência do Windows.",
+  "No pude copiar el texto al portapapeles de Windows.": "Não foi possível copiar o texto para a área de transferência do Windows.",
+  "Texto copiado. Pégalo con Ctrl+Shift+V.": "Texto copiado. Cole com Ctrl+Shift+V.",
+  "Si no aparece en el prompt, pégalo con Ctrl+Shift+V.": "Se não aparecer no prompt, cole com Ctrl+Shift+V.",
+  "Instala wtype para insertar texto en Wayland.": "Instale wtype para inserir texto no Wayland.",
+  "Instala wl-clipboard o wtype para insertar texto en Wayland.": "Instale wl-clipboard ou wtype para inserir texto no Wayland.",
+  "Instala xdotool para insertar texto automáticamente en X11.": "Instale xdotool para inserir texto automaticamente no X11.",
+  "Instala xdotool, xclip o xsel para insertar texto en X11.": "Instale xdotool, xclip ou xsel para inserir texto no X11.",
+  "No hay un entorno gráfico (DISPLAY/WAYLAND_DISPLAY) para insertar el texto.": "Não há um ambiente gráfico (DISPLAY/WAYLAND_DISPLAY) para inserir o texto.",
+  "No se grabó audio. Revisa el micrófono y el dispositivo de entrada.": "Nenhum áudio foi gravado. Verifique o microfone e o dispositivo de entrada.",
 }
 
 function format(template: string, params?: Params): string {
