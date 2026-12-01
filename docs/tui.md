@@ -47,7 +47,7 @@ dictation engine; pause works with Edge (SAPI has no real pause).
 - **Interface language** (`es`, `en`, `pt`), shared with Desktop
 - **Dictation engine** (Windows only: `winh` or `whispercpp`)
 - **Microphone** (Windows whisper.cpp only)
-- **Model** (`base-q5_1` / `small-q5_1`)
+- **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
 - **Language** (`auto`, `es`, `en`, `pt`)
 - **Maximum duration** (30/60/120/300 s)
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
@@ -92,6 +92,9 @@ the engine, model, and ffmpeg from `/ajustes-voz`.
   2. Choose the microphone in **Micrófono**.
   3. Open **Instalar whisper.cpp** and wait for the download.
   4. Press **Comprobar whisper.cpp**.
+
+`base-q5_1` and `small-q5_1` are fastest; `medium-q5_0` and
+`large-v3-turbo-q5_0` improve accuracy but need more CPU and memory.
 
 The first `/dictado` also offers to download the engine when it is missing.
 
@@ -245,7 +248,7 @@ them with `/ajustes-voz`:
 
 | Option | Default | What it does |
 |---|---|---|
-| `model` | `base-q5_1` | whisper.cpp model (`base-q5_1` or `small-q5_1`). |
+| `model` | `base-q5_1` | whisper.cpp model (`base-q5_1`, `small-q5_1`, `medium-q5_0`, or `large-v3-turbo-q5_0`). Larger models are more accurate but slower on CPU. |
 | `language` | `auto` | Transcription language (`auto`, `es`, `en`, `pt`). |
 | `maxSeconds` | 60 | Recording limit (5–300). |
 | `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |

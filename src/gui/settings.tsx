@@ -568,6 +568,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               options={[
                 { value: "base-q5_1", label: "base-q5_1 · 57 MB" },
                 { value: "small-q5_1", label: "small-q5_1 · 180 MB" },
+                { value: "medium-q5_0", label: "medium-q5_0 · 514 MB" },
+                { value: "large-v3-turbo-q5_0", label: "large-v3-turbo-q5_0 · 547 MB" },
               ]}
               onChange={(value) => patchWhisperCpp({ model: value })}
             />

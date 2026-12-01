@@ -751,6 +751,12 @@ export default Plugin.define({
             options: [
               { title: "base-q5_1", value: "base-q5_1", description: "57 MB · recomendado" },
               { title: "small-q5_1", value: "small-q5_1", description: "180 MB · más preciso" },
+              { title: "medium-q5_0", value: "medium-q5_0", description: "514 MB · más preciso" },
+              {
+                title: "large-v3-turbo-q5_0",
+                value: "large-v3-turbo-q5_0",
+                description: "547 MB · máxima precisión",
+              },
             ],
           })
           if (value) {

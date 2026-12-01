@@ -75,6 +75,9 @@ so the plugin uses `ffmpeg` to convert the audio before transcribing.
 4. Choose the model:
    - `base-q5_1` (57 MB): the lightest; recommended for modest laptops.
    - `small-q5_1` (~180 MB): more accurate, uses more CPU and memory.
+   - `medium-q5_0` (~514 MB): more accurate than small; needs a fast CPU.
+   - `large-v3-turbo-q5_0` (~547 MB): the most accurate CPU option in the
+     plugin; noticeably slower than small/medium.
 5. Press **Download engine**. The official binary and the model are downloaded.
 6. Press **Check** to verify that they are installed.
 7. Click the microphone pill, speak, and click it again: the text is inserted
@@ -91,7 +94,9 @@ The download is stored in:
 │       ├── whisper-server.exe
 │       └── *.dll
 ├── ggml-base-q5_1.bin
-└── ggml-small-q5_1.bin            # if you downloaded it
+├── ggml-small-q5_1.bin            # if you downloaded it
+├── ggml-medium-q5_0.bin           # optional
+└── ggml-large-v3-turbo-q5_0.bin   # optional
 ```
 
 **Linux**
@@ -102,7 +107,9 @@ The download is stored in:
 │   ├── whisper-server
 │   └── lib*.so
 ├── ggml-base-q5_1.bin
-└── ggml-small-q5_1.bin            # if you downloaded it
+├── ggml-small-q5_1.bin            # if you downloaded it
+├── ggml-medium-q5_0.bin           # optional
+└── ggml-large-v3-turbo-q5_0.bin   # optional
 ```
 
 ## Manual install (optional)
@@ -141,6 +148,10 @@ Invoke-WebRequest `
   -OutFile "$root\ggml-base-q5_1.bin"
 ```
 
+For another model, replace the last file with
+`ggml-small-q5_1.bin`, `ggml-medium-q5_0.bin`, or
+`ggml-large-v3-turbo-q5_0.bin`.
+
 The plugin detects the binary and model at those paths; you do not need to
 configure anything else.
 
@@ -174,7 +185,7 @@ whisper-server (persistent process)
 | Setting | Default | What it does |
 |---|---|---|
 | Dictation engine | `whisper.cpp` on Linux; optional on Windows | Native CPU engine. |
-| Model | `base-q5_1` | `base-q5_1` (57 MB) or `small-q5_1` (~180 MB). |
+| Model | `base-q5_1` | `base-q5_1` (57 MB), `small-q5_1` (~180 MB), `medium-q5_0` (~514 MB), or `large-v3-turbo-q5_0` (~547 MB). |
 | Language | Automatic | Auto-detect or `es`, `en`, `pt`. |
 | ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. It is required. |
 | Download engine | — | Downloads the binary and the selected model. |
@@ -189,8 +200,10 @@ It depends on the CPU. As a reference with `base-q5_1` and 4 threads:
 | Modern laptop (4–8 cores) | ~1–3 s |
 | Modest laptop (2 cores) | ~4–10 s |
 
-`small-q5_1` improves accuracy and multiplies the time by ~2–3. If the machine
-is tight on resources, stay on `base-q5_1`.
+`small-q5_1` improves accuracy and multiplies the time by ~2–3. `medium-q5_0`
+and `large-v3-turbo-q5_0` are more accurate but require a fast CPU; on a modest
+laptop they can take much longer than real time. If the machine is tight on
+resources, stay on `base-q5_1` or `small-q5_1`.
 
 ## Troubleshooting
 
@@ -207,7 +220,7 @@ is tight on resources, stay on `base-q5_1`.
 | The binary does not start on Windows | Make sure the whole ZIP was extracted, including the DLLs next to `whisper-server.exe`. |
 | It stays on “Transcribing…” | Check the toast and the OpenCode server log; it is usually `ffmpeg` or the binary. |
 | The RPC returns 400 | The server plugin did not load: Settings → Extensions → Plugins → **Reload**. |
-| It is very slow | Use `base-q5_1`; the first dictation loads the model. |
+| It is very slow | Use `base-q5_1` or `small-q5_1`; `medium-q5_0` and `large-v3-turbo-q5_0` need more CPU. The first dictation loads the model. |
 | There is no pill | The GUI API only exists in OpenCode Desktop; in the TUI use `/dictado` and `/leer`. |
 
 ## TUI on Windows and Linux

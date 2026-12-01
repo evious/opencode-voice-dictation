@@ -358,7 +358,7 @@ roadmap will only require an API key.
 | Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |
 | Language (WhisperX) | Automatic | WhisperX only. Auto-detect or `es`, `en`, `pt`. |
 | Check WhisperX | — | Starts the worker and validates the GPU/model. |
-| Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB) or `small-q5_1` (180 MB, more accurate). |
+| Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB), `small-q5_1` (180 MB), `medium-q5_0` (514 MB), or `large-v3-turbo-q5_0` (547 MB). Larger models are more accurate but slower on CPU. |
 | Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or `es`, `en`, `pt`. |
 | ffmpeg | — | Windows/Linux. Shows whether it is installed and offers **Install ffmpeg** (winget on Windows, system password on Linux). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
@@ -445,7 +445,7 @@ the plugin never stores that password.
 | ffmpeg is missing on Windows | Press **Install ffmpeg** in whisper.cpp settings. It uses `winget install --id Gyan.FFmpeg`. If `winget` is unavailable, install it manually or restart OpenCode after installing. |
 | ffmpeg is missing or audio conversion fails | Settings → Voice dictation → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
 | whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
-| whisper.cpp is very slow | Use `base-q5_1` on modest laptops; `small-q5_1` needs more CPU and memory. The first transcription loads the model. |
+| whisper.cpp is very slow | Use `base-q5_1` or `small-q5_1`; `medium-q5_0` and `large-v3-turbo-q5_0` need more CPU. The first transcription loads the model. |
 | Dictation appears as “pasted N lines” or `[Pasted ~N lines]` | This is the TUI's paste summary. Set `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` (Windows: `C:\Users\<user>\.config\opencode\cli.json`). It reloads live. |
 | The RPC returns 400 or Edge voices do not load | The server plugin did not load: Settings → Extensions → Plugins → **Reload**, or restart the service. |
 | WhisperX asks for a Hugging Face token | Run `huggingface-cli login` and accept the terms of the `pyannote` VAD model. |
@@ -465,7 +465,8 @@ most important ones.
   into the GPU; later ones are fast.
 - **whisper.cpp** uses the CPU. On a very modest laptop `base-q5_1` runs in real
   time or slightly slower; `small-q5_1` improves accuracy at the cost of CPU and
-  memory. There is no GPU support yet.
+  memory. `medium-q5_0` and `large-v3-turbo-q5_0` are more accurate but noticeably
+  slower on CPU. There is no GPU support in the native download yet.
 - The official `whisper.cpp` binary is for Ubuntu (recent glibc) and Windows x64.
   On older Linux distros or unusual architectures you would have to compile it
   by hand. Windows ARM64 runs the x64 build through emulation.

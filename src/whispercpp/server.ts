@@ -25,6 +25,8 @@ const WINGET_FFMPEG = "winget install --id Gyan.FFmpeg -e --accept-source-agreem
 const MODELS = {
   "base-q5_1": "ggml-base-q5_1.bin",
   "small-q5_1": "ggml-small-q5_1.bin",
+  "medium-q5_0": "ggml-medium-q5_0.bin",
+  "large-v3-turbo-q5_0": "ggml-large-v3-turbo-q5_0.bin",
 } as const
 
 type ModelKey = keyof typeof MODELS

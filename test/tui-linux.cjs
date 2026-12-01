@@ -604,6 +604,25 @@ async function run() {
     cleanup()
   })
 
+  await test("settings menu offers the larger whisper.cpp models", async () => {
+    const h = makeContext()
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["model", "large-v3-turbo-q5_0", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.storageSettings.model !== "large-v3-turbo-q5_0") {
+      throw new Error(`model ${state.storageSettings.model}`)
+    }
+    const dialog = state.selectCalls.find((call) => call.title === "Modelo whisper.cpp")
+    if (!dialog) throw new Error("model dialog missing")
+    const values = dialog.options.map((option) => option.value)
+    if (!values.includes("medium-q5_0") || !values.includes("large-v3-turbo-q5_0")) {
+      throw new Error(`options ${values.join(",")}`)
+    }
+    cleanup()
+  })
+
   await test("settings menu changes engine, voice, rate and skipCode", async () => {
     const h = makeContext()
     const cleanup = definition.setup(h.context)
