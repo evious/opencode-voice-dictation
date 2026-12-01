@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { createWriteStream, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { createWriteStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { randomUUID } from "node:crypto"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
@@ -66,6 +66,29 @@ function modelKey(model: string | undefined): ModelKey {
 
 function modelPath(model: string | undefined): string {
   return join(rootDir(), MODELS[modelKey(model)].file)
+}
+
+export interface NemotronModelInfo {
+  model: string
+  file: string
+  installed: boolean
+  size: number
+}
+
+export function listNemotronModels(): NemotronModelInfo[] {
+  return (Object.keys(MODELS) as ModelKey[]).map((key) => {
+    const file = modelPath(key)
+    const installed = existsSync(file)
+    let size = 0
+    if (installed) {
+      try {
+        size = statSync(file).size
+      } catch {
+        size = 0
+      }
+    }
+    return { model: key, file: MODELS[key].file, installed, size }
+  })
 }
 
 function language(language: string | undefined): string | undefined {
@@ -292,6 +315,21 @@ export class NemotronEngine {
     this.active = undefined
     active.stream.reset()
     active.session.dispose()
+  }
+
+  delete(model: string): { ok: boolean; error: string } {
+    const key = modelKey(model)
+    if (this.loaded?.key === key) {
+      if (this.active) this.cancel(this.active.id)
+      this.loaded.model.dispose()
+      this.loaded = undefined
+    }
+    try {
+      rmSync(modelPath(key), { force: true })
+      return { ok: true, error: "" }
+    } catch (cause) {
+      return { ok: false, error: errorText(cause) }
+    }
   }
 
   dispose(): void {

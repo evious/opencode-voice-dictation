@@ -22,6 +22,9 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - run: npm ci
+      - name: Check tag matches package.json
+        run: |
+          node -e "const pkg = require('./package.json'); const tag = process.env.GITHUB_REF_NAME.replace(/^v/, ''); if (pkg.version !== tag) { console.error('Tag ' + process.env.GITHUB_REF_NAME + ' does not match package.json ' + pkg.version); process.exit(1); }"
       - run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

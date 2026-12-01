@@ -5,6 +5,7 @@ export interface PcmStream {
 
 export interface PcmStreamOptions {
   chunkMs?: number
+  deviceId?: string
   onChunk: (pcmBase64: string) => void | Promise<void>
 }
 
@@ -41,6 +42,7 @@ function resample(samples: Float32Array, from: number, to: number): Float32Array
 export async function startPcmStreaming(options: PcmStreamOptions): Promise<PcmStream> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
+      ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
       channelCount: 1,
       echoCancellation: true,
       noiseSuppression: true,

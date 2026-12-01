@@ -3,9 +3,10 @@ export interface Recording {
 }
 
 /** Records the microphone to WebM/Opus until `stop()` is called. */
-export async function startRecording(): Promise<Recording> {
+export async function startRecording(deviceId = ""): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
       channelCount: 1,
       echoCancellation: true,
       noiseSuppression: true,

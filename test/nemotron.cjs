@@ -69,7 +69,7 @@ const mocks = {
   },
 }
 
-const { NemotronEngine } = loadTs(join(root, "src", "nemotron", "server.ts"), (name) => {
+const { NemotronEngine, listNemotronModels } = loadTs(join(root, "src", "nemotron", "server.ts"), (name) => {
   if (name in mocks) return mocks[name]
   return require(name)
 })
@@ -93,6 +93,10 @@ async function run() {
     if (!status.installed) throw new Error("model not installed")
     if (!status.runtime) throw new Error("runtime not available")
     if (!status.model.endsWith("Q5_K_M.gguf")) throw new Error(status.model)
+    const models = listNemotronModels()
+    const q5 = models.find((entry) => entry.model === "q5_k_m")
+    if (!q5?.installed) throw new Error("model list missing q5")
+    if (q5.size <= 0) throw new Error("model size missing")
     engine.dispose()
   })
 

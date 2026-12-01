@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { connect } from "node:net"
@@ -99,6 +100,38 @@ function modelFile(model: string): ModelKey {
 
 function modelPath(model: string): string {
   return join(rootDir(), MODELS[modelFile(model)])
+}
+
+export interface WhisperCppModelInfo {
+  model: string
+  file: string
+  installed: boolean
+  size: number
+}
+
+export function listWhisperCppModels(): WhisperCppModelInfo[] {
+  return (Object.keys(MODELS) as ModelKey[]).map((key) => {
+    const file = modelPath(key)
+    const installed = existsSync(file)
+    let size = 0
+    if (installed) {
+      try {
+        size = statSync(file).size
+      } catch {
+        size = 0
+      }
+    }
+    return { model: key, file: MODELS[key], installed, size }
+  })
+}
+
+export function deleteWhisperCppModel(model: string): { ok: boolean; error: string } {
+  try {
+    rmSync(modelPath(model), { force: true })
+    return { ok: true, error: "" }
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) }
+  }
 }
 
 async function download(url: string, destination: string): Promise<void> {

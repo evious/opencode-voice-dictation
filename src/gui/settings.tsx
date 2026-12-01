@@ -1,4 +1,4 @@
-import { createSignal, onMount, Show } from "solid-js"
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { usePlugin } from "@opencode/plugin/gui"
 import { Dictation, VoiceTyping } from "./contract"
 import type { definition } from "./definition"
@@ -33,6 +33,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const t = createTranslator(ctx, () => prefs.value.uiLocale)
   const voiceLanguage = () => resolveVoiceLanguage(prefs.value.uiLocale, ctx.locale.locale())
   const speechPrefs = ctx.stores.speech
+  const recorderPrefs = ctx.stores.recorder
   const ttsPrefs = ctx.stores.tts
   const enginePrefs = ctx.stores.engine
   const whisperPrefs = ctx.stores.whisper
@@ -54,6 +55,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   >(undefined)
   const [ffmpeg, setFfmpeg] = createSignal<{ available: boolean; version: string } | undefined>(undefined)
   const [platform, setPlatform] = createSignal("")
+  const [whisperCppModels, setWhisperCppModels] = createSignal<
+    { model: string; file: string; installed: boolean; size: number }[]
+  >([])
+  const [nemotronModels, setNemotronModels] = createSignal<
+    { model: string; file: string; installed: boolean; size: number }[]
+  >([])
+  const [microphones, setMicrophones] = createSignal<{ id: string; label: string }[]>([])
+  const [micLevel, setMicLevel] = createSignal(0)
+  const [micTesting, setMicTesting] = createSignal(false)
+  let micTestStop: (() => void) | undefined
+
+  onCleanup(() => micTestStop?.())
 
   type WhisperCppStatus = {
     installed: boolean
@@ -81,6 +94,148 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     setNemotronStatus(status)
     void readWhisperCppStatus().catch(() => {})
     return status
+  }
+
+  const readModelLists = async () => {
+    await Promise.allSettled([
+      ctx.client
+        .rpc(VoiceRpc)
+        .whisperCppModels({})
+        .then((list) =>
+          setWhisperCppModels(
+            list as { model: string; file: string; installed: boolean; size: number }[],
+          ),
+        ),
+      ctx.client
+        .rpc(VoiceRpc)
+        .nemotronModels({})
+        .then((list) =>
+          setNemotronModels(
+            list as { model: string; file: string; installed: boolean; size: number }[],
+          ),
+        ),
+    ])
+  }
+
+  const loadMicrophones = async () => {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices()
+      const inputs = devices
+        .filter((device) => device.kind === "audioinput")
+        .map((device, index) => ({
+          id: device.deviceId,
+          label: device.label || `Micrófono ${index + 1}`,
+        }))
+      setMicrophones(inputs)
+    } catch {
+      setMicrophones([])
+    }
+  }
+
+  const testMicrophone = async () => {
+    micTestStop?.()
+    setMicTesting(true)
+    setMicLevel(0)
+
+    try {
+      const deviceId = recorderPrefs.value.deviceId
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+          channelCount: 1,
+        },
+      })
+      const context = new AudioContext()
+      if (context.state === "suspended") await context.resume()
+      const source = context.createMediaStreamSource(stream)
+      const analyser = context.createAnalyser()
+      analyser.fftSize = 512
+      source.connect(analyser)
+      const data = new Uint8Array(analyser.fftSize)
+      const timer = setInterval(() => {
+        analyser.getByteTimeDomainData(data)
+        let sum = 0
+        for (const value of data) {
+          const centered = (value - 128) / 128
+          sum += centered * centered
+        }
+        setMicLevel(Math.min(1, Math.sqrt(sum / data.length) * 4))
+      }, 100)
+
+      const stop = () => {
+        clearInterval(timer)
+        try {
+          source.disconnect()
+          stream.getTracks().forEach((track) => track.stop())
+          void context.close()
+        } catch {}
+        setMicLevel(0)
+        setMicTesting(false)
+        if (micTestStop === stop) micTestStop = undefined
+        void loadMicrophones()
+      }
+      micTestStop = stop
+      setTimeout(stop, 10000)
+    } catch {
+      setMicTesting(false)
+      setMicLevel(0)
+    }
+  }
+
+  const formatBytes = (bytes: number) => {
+    if (!bytes) return "—"
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+    return `${Math.round(bytes / (1024 * 1024))} MB`
+  }
+
+  const deleteWhisperCppModel = async (model: string) => {
+    try {
+      const result = (await ctx.client.rpc(VoiceRpc).whisperCppDelete({ model })) as {
+        ok: boolean
+        error: string
+      }
+      if (!result.ok) throw new Error(result.error)
+      await readModelLists()
+      await readWhisperCppStatus().catch(() => {})
+      ctx.toast.show({
+        variant: "success",
+        title: t("pill.title"),
+        description: t("models.delete.ok", { model }),
+      })
+    } catch (cause) {
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: t("models.delete.error", {
+          error: cause instanceof Error ? cause.message : String(cause),
+        }),
+      })
+    }
+  }
+
+  const deleteNemotronModel = async (model: string) => {
+    try {
+      const result = (await ctx.client.rpc(VoiceRpc).nemotronDelete({ model })) as {
+        ok: boolean
+        error: string
+      }
+      if (!result.ok) throw new Error(result.error)
+      await readModelLists()
+      await readNemotronStatus().catch(() => {})
+      ctx.toast.show({
+        variant: "success",
+        title: t("pill.title"),
+        description: t("models.delete.ok", { model }),
+      })
+    } catch (cause) {
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: t("models.delete.error", {
+          error: cause instanceof Error ? cause.message : String(cause),
+        }),
+      })
+    }
   }
 
   const ffmpegDescription = () => {
@@ -145,6 +300,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       })
 
     void props.speaker.refreshVoices().then(() => props.speaker.applyVoiceLanguage(voiceLanguage()))
+    void readModelLists()
+    void loadMicrophones()
   })
 
   const engineOptions = () => {
@@ -277,6 +434,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           description: t("nemotron.install.ok", { model: result.model }),
         })
         await readNemotronStatus().catch(() => {})
+        await readModelLists()
       } else {
         ctx.toast.show({
           variant: "error",
@@ -356,6 +514,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           description: t("whispercpp.install.ok", { model: result.model }),
         })
         await readWhisperCppStatus().catch(() => {})
+        await readModelLists()
       } else {
         ctx.toast.show({
           variant: "error",
@@ -601,6 +760,37 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         </ui.SettingsRow>
 
         <ui.SettingsRow
+          id="microphone"
+          title={t("settings.microphone")}
+          description={t("settings.microphone.description")}
+        >
+          <ui.Select
+            label={t("settings.microphone")}
+            value={recorderPrefs.value.deviceId}
+            options={[
+              { value: "", label: t("settings.microphone.auto") },
+              ...microphones().map((device) => ({ value: device.id, label: device.label })),
+            ]}
+            onChange={(value) =>
+              recorderPrefs.update((draft) => {
+                draft.deviceId = value
+              })
+            }
+          />
+          <ui.Button onClick={() => void loadMicrophones()}>{t("settings.microphone.refresh")}</ui.Button>
+        </ui.SettingsRow>
+
+        <ui.SettingsRow
+          id="microphone-level"
+          title={t("settings.microphone.test")}
+          description={t("settings.microphone.level", { level: Math.round(micLevel() * 100) })}
+        >
+          <ui.Button busy={micTesting()} onClick={() => void testMicrophone()}>
+            {t("settings.microphone.test.run")}
+          </ui.Button>
+        </ui.SettingsRow>
+
+        <ui.SettingsRow
           id="engine"
           title={t("settings.engine")}
           description={t("settings.engine.description")}
@@ -693,13 +883,27 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               value={whisperCppPrefs.value.model}
               options={[
                 { value: "base-q5_1", label: "base-q5_1 · 57 MB" },
-                { value: "small-q5_1", label: "small-q5_1 · 180 MB" },
+                { value: "small-q5_1", label: `small-q5_1 · 180 MB · ${t("models.recommended")}` },
                 { value: "medium-q5_0", label: "medium-q5_0 · 514 MB" },
                 { value: "large-v3-turbo-q5_0", label: "large-v3-turbo-q5_0 · 547 MB" },
               ]}
               onChange={(value) => patchWhisperCpp({ model: value })}
             />
           </ui.SettingsRow>
+
+          <For each={whisperCppModels().filter((model) => model.installed)}>
+            {(model) => (
+              <ui.SettingsRow
+                id={`whispercpp-model-${model.model}`}
+                title={model.model}
+                description={`${model.file} · ${formatBytes(model.size)}`}
+              >
+                <ui.Button variant="danger" onClick={() => void deleteWhisperCppModel(model.model)}>
+                  {t("models.delete")}
+                </ui.Button>
+              </ui.SettingsRow>
+            )}
+          </For>
 
           <ui.SettingsRow
             id="whispercpp-language"
@@ -790,12 +994,26 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               value={nemotronPrefs.value.model}
               options={[
                 { value: "q8_0", label: "Q8_0 · 751 MB" },
-                { value: "q5_k_m", label: "Q5_K_M · 560 MB" },
+                { value: "q5_k_m", label: `Q5_K_M · 560 MB · ${t("models.recommended")}` },
                 { value: "q4_k_m", label: "Q4_K_M · 496 MB" },
               ]}
               onChange={(value) => patchNemotron({ model: value })}
             />
           </ui.SettingsRow>
+
+          <For each={nemotronModels().filter((model) => model.installed)}>
+            {(model) => (
+              <ui.SettingsRow
+                id={`nemotron-model-${model.model}`}
+                title={model.model}
+                description={`${model.file} · ${formatBytes(model.size)}`}
+              >
+                <ui.Button variant="danger" onClick={() => void deleteNemotronModel(model.model)}>
+                  {t("models.delete")}
+                </ui.Button>
+              </ui.SettingsRow>
+            )}
+          </For>
 
           <ui.SettingsRow
             id="nemotron-language"

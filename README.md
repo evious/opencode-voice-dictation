@@ -374,6 +374,8 @@ on the roadmap will only require an API key.
 | Setting | Default | What it does |
 |---|---|---|
 | Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
+| Microphone | Automatic | Input device used for dictation. Refresh after connecting a new microphone. |
+| Microphone level | — | Tests the selected microphone and shows its input level. |
 | Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
@@ -396,6 +398,9 @@ on the roadmap will only require an API key.
 | Nemotron streaming chunk | 240 ms | 240, 480 or 1120 ms. Smaller is faster; larger can be more accurate. |
 | Download Nemotron | — | Downloads the GGUF model to the plugin's local data folder. |
 | Check Nemotron | — | Checks the local runtime and model. |
+
+Installed whisper.cpp and Nemotron models appear as rows with their file size and
+a **Delete** button. The model selector marks the recommended default.
 
 ### Read aloud
 
@@ -616,11 +621,12 @@ Guides:
 - Nemotron Streaming (local): [`docs/nemotron.md`](docs/nemotron.md).
 
 `npm run typecheck` validates the types, `npm run build` generates the CJS
-bundle, and `npm test` runs the text, Windows TUI, Linux TUI, and smoke tests
-(`test/smoke.cjs`): it simulates the app host, a fake `powershell.exe`, the
-browser speech API, the Edge RPC, and the WhisperX/whisper.cpp recorders to
-check dictation, read-aloud, Markdown cleanup, pause, cancellation, fallback,
-platform engine switching, and errors.
+bundle, and `npm test` runs the text, Windows TUI, Linux TUI, Nemotron, and smoke
+tests (`test/smoke.cjs`): it simulates the app host, a fake `powershell.exe`, the
+browser speech API, the Edge RPC, and the WhisperX/whisper.cpp/Nemotron recorders
+to check dictation, read-aloud, Markdown cleanup, pause, cancellation, fallback,
+platform engine switching, and errors. CI runs on Ubuntu, Windows, and macOS
+Intel; a manual `macOS ARM64` workflow validates Metal when a runner is available.
 
 ## Publishing
 
@@ -633,5 +639,6 @@ npm publish
 git push --tags
 ```
 
-The release workflow publishes to npm when a `v*` tag is pushed. Configure the
-`NPM_TOKEN` secret in GitHub, or use Trusted Publishing with OIDC.
+The release workflow publishes to npm when a `v*` tag is pushed. It checks that
+the tag matches `package.json`. Configure the `NPM_TOKEN` secret in GitHub, or
+use Trusted Publishing with OIDC.

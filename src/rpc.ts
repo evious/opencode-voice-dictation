@@ -329,6 +329,68 @@ export const VoiceRpc = {
         additionalProperties: false,
       },
     },
+    whisperCppModels: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            model: { type: "string" },
+            file: { type: "string" },
+            installed: { type: "boolean" },
+            size: { type: "number" },
+          },
+          required: ["model", "file", "installed", "size"],
+          additionalProperties: false,
+        },
+      },
+    },
+    whisperCppDelete: {
+      input: {
+        type: "object",
+        properties: { model: { type: "string" } },
+        required: ["model"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok", "error"],
+        additionalProperties: false,
+      },
+    },
+    nemotronModels: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            model: { type: "string" },
+            file: { type: "string" },
+            installed: { type: "boolean" },
+            size: { type: "number" },
+          },
+          required: ["model", "file", "installed", "size"],
+          additionalProperties: false,
+        },
+      },
+    },
+    nemotronDelete: {
+      input: {
+        type: "object",
+        properties: { model: { type: "string" } },
+        required: ["model"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok", "error"],
+        additionalProperties: false,
+      },
+    },
     whisperCppTranscribe: {
       input: {
         type: "object",

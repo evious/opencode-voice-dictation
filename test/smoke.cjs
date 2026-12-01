@@ -369,6 +369,12 @@ function host(options = {}) {
         update: () => {},
         set: () => {},
       },
+      recorder: {
+        value: { deviceId: options.microphone ?? "" },
+        ready: () => true,
+        update: () => {},
+        set: () => {},
+      },
       engine: {
         get value() {
           return engineStore

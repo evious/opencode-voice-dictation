@@ -63,6 +63,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const whisper = ctx.stores.whisper
   const whisperCpp = ctx.stores.whispercpp
   const nemotron = ctx.stores.nemotron
+  const recorderPrefs = ctx.stores.recorder
   const [windowsActive, setWindowsActive] = createSignal(false)
   const [whisperState, setWhisperState] = createSignal<"idle" | "recording" | "transcribing">("idle")
 
@@ -207,6 +208,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
       nemotronStream = await startPcmStreaming({
         chunkMs: nemotron.value.chunkMs,
+        deviceId: recorderPrefs.value.deviceId,
         onChunk: async (pcm) => {
           if (targetSession !== session) return
           const update = (await ctx.client.rpc(VoiceRpc).nemotronFeed({ id, pcm })) as {
@@ -293,7 +295,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     targetSession = ctx.sessions.current()?.key
     try {
-      recording = await startRecording()
+      recording = await startRecording(recorderPrefs.value.deviceId)
       setWhisperState("recording")
     } catch (cause) {
       ctx.toast.show({
@@ -312,6 +314,16 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       const id = nemotronId
       nemotronId = undefined
       void ctx.client.rpc(VoiceRpc).nemotronCancel({ id }).catch(() => {})
+    }
+
+    if (nemotronInserted) {
+      const composer = ctx.screen.current()?.composer
+      const inserted = nemotronInserted
+      nemotronInserted = ""
+      if (composer) {
+        const text = composer.text()
+        if (text.endsWith(inserted)) composer.setText(text.slice(0, -inserted.length))
+      }
     }
 
     const current = recording
@@ -653,6 +665,20 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }))
 
   ctx.add(Command, (): Command => ({
+    id: "cancel",
+    get title() {
+      return t("command.cancel")
+    },
+    keywords: "voice dictation cancel microphone dictado cancelar",
+    get group() {
+      return t("pill.title")
+    },
+    slash: { name: "dictado-cancelar" },
+    enabled: ctx.app.platform === "desktop",
+    run: cancelLocal,
+  }))
+
+  ctx.add(Command, (): Command => ({
     id: "read",
     get title() {
       return t("command.read")
@@ -681,6 +707,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     get entries() {
       return [
         { id: "ui-locale", title: t("settings.uiLocale"), keywords: "language idioma interface interfaz português english" },
+        { id: "microphone", title: t("settings.microphone"), keywords: "microphone micrófono input entrada audio" },
+        { id: "microphone-level", title: t("settings.microphone.test"), keywords: "microphone level nivel test" },
         { id: "engine", title: t("settings.engine"), keywords: "engine motor dictation dictado winh voz" },
         { id: "winh", title: t("settings.winh"), keywords: "winh windows voice typing dictado" },
         { id: "language", title: t("settings.language"), keywords: "voice language idioma voz" },
