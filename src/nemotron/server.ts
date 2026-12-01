@@ -85,6 +85,14 @@ function errorText(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
 }
 
+function runtimeHint(cause: unknown): string {
+  const detail = errorText(cause)
+  if (detail.includes("Cannot find package 'transcribe-cpp'") || detail.includes("ERR_MODULE_NOT_FOUND")) {
+    return `The local Nemotron runtime is not installed. Run "npm install" in the plugin folder and reload OpenCode. (${detail})`
+  }
+  return detail
+}
+
 async function download(url: string, destination: string): Promise<void> {
   const response = await fetch(url)
   if (!response.ok || !response.body) {
@@ -174,10 +182,14 @@ export class NemotronEngine {
       throw new Error("Nemotron is not installed. Open Settings and download the model first.")
     }
 
-    const { TranscribeModel } = await this.runtime()
-    const loaded = await TranscribeModel.load(file, { backend: "auto" })
-    this.loaded = { key, model: loaded }
-    return loaded
+    try {
+      const { TranscribeModel } = await this.runtime()
+      const loaded = await TranscribeModel.load(file, { backend: "auto" })
+      this.loaded = { key, model: loaded }
+      return loaded
+    } catch (cause) {
+      throw new Error(runtimeHint(cause))
+    }
   }
 
   async status(model: string): Promise<NemotronStatus> {
@@ -187,7 +199,7 @@ export class NemotronEngine {
       await this.runtime()
       runtime = true
     } catch (cause) {
-      this.error = errorText(cause)
+      this.error = runtimeHint(cause)
     }
 
     return {

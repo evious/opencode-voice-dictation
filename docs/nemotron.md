@@ -94,7 +94,7 @@ Initial values in `opencode.jsonc`:
 | Symptom | Cause / solution |
 |---|---|
 | “Nemotron is not installed” | Settings → Voice dictation → **Download engine**. |
-| “runtime unavailable” | The native `transcribe-cpp` package did not load. Reinstall the plugin and check the OpenCode server log. On Windows, install the VC++ 2015–2022 Redistributable. |
+| “runtime unavailable” | The native `transcribe-cpp` package did not load. Reinstall the plugin and check the OpenCode server log. **For a local checkout, run `npm install` in the plugin folder.** On Windows, install the VC++ 2015–2022 Redistributable. |
 | It uses CPU instead of the GPU | The Vulkan driver/loader is missing. Update the GPU driver. CPU still works. |
 | The first transcription is slow | The model is loading. Later runs are faster. |
 | No text appears | Check the microphone level and `ffmpeg`. In the TUI, run `/ajustes-voz` → **Comprobar Nemotron**. |
