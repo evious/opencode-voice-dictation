@@ -113,8 +113,11 @@ function reset() {
   state.statusModes = []
   state.statusDisposed = false
   state.voices = [
-    { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
-    { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
+    { id: "es-ES-XimenaNeural", label: "es-ES · Ximena", locale: "es-ES" },
+    { id: "es-MX-DaliaNeural", label: "es-MX · Dalia", locale: "es-MX" },
+    { id: "en-US-AriaNeural", label: "en-US · Aria", locale: "en-US" },
+    { id: "en-US-GuyNeural", label: "en-US · Guy", locale: "en-US" },
+    { id: "pt-BR-FranciscaNeural", label: "pt-BR · Francisca", locale: "pt-BR" },
   ]
 }
 
@@ -145,6 +148,7 @@ const mocks = {
     },
   },
   "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
+  "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
       setMode(mode) {

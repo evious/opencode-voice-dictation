@@ -10,6 +10,7 @@ import { startLinuxRecording, type LinuxRecording } from "./tui/linux/dictation.
 import { playMp3Base64 as playMp3Linux, speakLinux } from "./tui/linux/playback.js"
 import { createStatusController, type StatusController } from "./tui/status.js"
 import { tuiTranslate } from "./tui/i18n.js"
+import { firstVoiceForLanguage, resolveVoiceLanguage, voicesForLanguage } from "./voice-language.js"
 import { sendVoiceTypingShortcut } from "./win-h.js"
 
 const DEFAULT_VOICE = "es-ES-XimenaNeural"
@@ -18,6 +19,17 @@ const DEFAULT_MODEL = "base-q5_1"
 const DEFAULT_LANGUAGE = "auto"
 const DEFAULT_MAX_SECONDS = 60
 const MAX_EDGE_CHUNK = 4000
+
+type TuiVoice = { id: string; label: string; locale?: string }
+
+const FALLBACK_VOICES: TuiVoice[] = [
+  { id: "es-ES-XimenaNeural", label: "es-ES · Ximena", locale: "es-ES" },
+  { id: "es-MX-DaliaNeural", label: "es-MX · Dalia", locale: "es-MX" },
+  { id: "en-US-AriaNeural", label: "en-US · Aria", locale: "en-US" },
+  { id: "en-US-GuyNeural", label: "en-US · Guy", locale: "en-US" },
+  { id: "pt-BR-FranciscaNeural", label: "pt-BR · Francisca", locale: "pt-BR" },
+  { id: "pt-BR-AntonioNeural", label: "pt-BR · Antonio", locale: "pt-BR" },
+]
 
 type TuiSettings = {
   model: string
@@ -108,6 +120,26 @@ export default Plugin.define({
     const tr = (source: string, params?: Record<string, string | number>) =>
       tuiTranslate(settings.locale === "auto" ? baseLocale : settings.locale, source, params)
 
+    const chooseVoiceForLanguage = async (locale: string) => {
+      const language = resolveVoiceLanguage(locale, baseLocale)
+      let list: TuiVoice[] = []
+
+      try {
+        list = (await rpc.edgeVoices({})) as TuiVoice[]
+      } catch {
+        list = []
+      }
+
+      if (list.length === 0) list = FALLBACK_VOICES
+
+      const picked = firstVoiceForLanguage(list, language)
+      if (!picked || picked.id === settings.voice) return
+
+      await updateSettings((draft) => {
+        draft.voice = picked.id
+      })
+    }
+
     type DialogInput = {
       title?: string
       message?: string
@@ -161,13 +193,14 @@ export default Plugin.define({
     // The server keeps one interface language shared by Desktop and TUI.
     void rpc
       .uiSettings({})
-      .then((value) => {
+      .then(async (value) => {
         const locale = (value as { locale: string }).locale
         if (["auto", "es", "en", "pt"].includes(locale) && locale !== settings.locale) {
-          void updateSettings((draft) => {
+          await updateSettings((draft) => {
             draft.locale = locale
           })
           status?.setLocale(locale === "auto" ? baseLocale : locale)
+          await chooseVoiceForLanguage(locale)
         }
       })
       .catch(() => {})
@@ -574,6 +607,7 @@ export default Plugin.define({
             draft.locale = locale
           })
           status?.setLocale(locale === "auto" ? baseLocale : locale)
+          await chooseVoiceForLanguage(locale)
         }
       } catch {}
 
@@ -717,6 +751,7 @@ export default Plugin.define({
             } catch {
               toast("No se pudo guardar el idioma compartido.", "warning")
             }
+            await chooseVoiceForLanguage(value)
           }
           continue
         }
@@ -739,23 +774,22 @@ export default Plugin.define({
         }
 
         if (choice === "voice") {
-          let voices: Array<{ id: string; label: string }> = []
+          let voices: TuiVoice[] = []
 
           try {
-            const result = (await rpc.edgeVoices({})) as Array<{ id: string; label: string }>
-            voices = result.map((voice) => ({ id: voice.id, label: voice.label }))
+            const result = (await rpc.edgeVoices({})) as TuiVoice[]
+            voices = result.map((voice) => ({ id: voice.id, label: voice.label, locale: voice.locale }))
           } catch {
             voices = []
           }
 
-          if (voices.length === 0) {
-            voices = [
-              { id: settings.voice, label: `${settings.voice} ${tr("(actual)")}` },
-              { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
-              { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
-            ]
-          } else if (!voices.some((voice) => voice.id === settings.voice)) {
-            voices.unshift({ id: settings.voice, label: `${settings.voice} ${tr("(actual)")}` })
+          if (voices.length === 0) voices = FALLBACK_VOICES
+
+          const language = resolveVoiceLanguage(settings.locale, baseLocale)
+          const current = voices.find((voice) => voice.id === settings.voice)
+          voices = voicesForLanguage(voices, language)
+          if (current && !voices.some((voice) => voice.id === current.id)) {
+            voices.unshift({ ...current, label: `${current.label} ${tr("(actual)")}` })
           }
 
           const value = await ui.dialog.select({

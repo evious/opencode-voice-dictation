@@ -19,8 +19,8 @@ and the TUI:
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
-- **Natural speech**: Edge neural voices (45 Spanish voices), with fallback to
-  system voices when there is no internet.
+- **Natural speech**: Edge neural voices in Spanish, English, and Portuguese, with
+  fallback to system voices when there is no internet.
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
   GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
 - **Windows and Linux**: the app declares `os: ["windows", "linux"]` and only
@@ -339,7 +339,7 @@ require an API key.
 | Setting | Default | What it does |
 |---|---|---|
 | Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. |
-| Voice | Ximena (es-ES) | 45 Spanish voices, grouped by accent (Spain, Mexico, Argentina, Colombia, Chile…). |
+| Voice | Ximena (es-ES) | Edge voices in Spanish, English, and Portuguese. The list follows the interface language and selects a voice in that language automatically. |
 | Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
 | Skip code blocks | Yes | Reads only prose; skips code, paths, and commands. |
 | Test voice | — | Reads a short sentence with the current configuration. |
@@ -350,7 +350,9 @@ plugin automatically uses the system voice.
 
 Read-aloud cleans Markdown before speaking: it removes fences, backticks, bold
 markers, headings, and bullets, and turns `[text](url)` into `text`. It splits
-the text into sentences so it can stop quickly.
+the text into sentences so it can stop quickly. The Edge voice list follows the
+interface language: English shows English voices, Português shows Portuguese
+voices, and so on.
 
 Pause uses `speechSynthesis.pause()` / `resume()`. With the PowerShell fallback
 engine (SAPI) there is no real pause: the menu only shows **Read again** and

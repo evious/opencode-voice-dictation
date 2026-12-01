@@ -17,6 +17,9 @@ function loadTs(file) {
 }
 
 const { cleanForSpeech, chunkForSpeech } = loadTs(join(__dirname, "..", "src", "speech-text.ts"))
+const { resolveVoiceLanguage, voicesForLanguage, firstVoiceForLanguage } = loadTs(
+  join(__dirname, "..", "src", "voice-language.ts"),
+)
 const root = join(__dirname, "..")
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 
@@ -68,6 +71,26 @@ test("chunkForSpeech keeps sentences together when they fit", () => {
   const chunks = chunkForSpeech("Hola. Mundo.", 20)
   equal(chunks.length, 1, "chunks")
   equal(chunks[0], "Hola. Mundo.", "text")
+})
+
+test("voice language resolves auto and locale variants", () => {
+  equal(resolveVoiceLanguage("en", "es-ES"), "en", "explicit")
+  equal(resolveVoiceLanguage("auto", "pt-BR"), "pt", "auto")
+  equal(resolveVoiceLanguage(undefined, "en-US"), "en", "fallback")
+  equal(resolveVoiceLanguage("auto", undefined), "es", "default")
+})
+
+test("voicesForLanguage filters and falls back to every voice", () => {
+  const voices = [
+    { id: "es", locale: "es-ES" },
+    { id: "en", locale: "en-US" },
+    { id: "pt", locale: "pt-BR" },
+  ]
+  equal(voicesForLanguage(voices, "en").map((voice) => voice.id).join(","), "en", "english")
+  equal(voicesForLanguage(voices, "pt").map((voice) => voice.id).join(","), "pt", "portuguese")
+  equal(voicesForLanguage(voices, "fr").length, 3, "fallback")
+  equal(firstVoiceForLanguage(voices, "en")?.id, "en", "first english")
+  equal(firstVoiceForLanguage(voices, "fr"), undefined, "no french")
 })
 
 test("package exports the TUI part", () => {

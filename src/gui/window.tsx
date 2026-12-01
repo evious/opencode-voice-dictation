@@ -12,6 +12,7 @@ import {
 import { Dictation, Speech, VoiceTyping } from "./contract"
 import type { definition } from "./definition"
 import { createTranslator } from "./i18n"
+import { resolveVoiceLanguage } from "../voice-language"
 import { createSpeaker, type Speaker } from "./speak"
 import { VoiceSettings } from "./settings"
 import { blobToBase64, startRecording, type Recording } from "./recorder"
@@ -73,6 +74,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         prefs.update((draft) => {
           draft.uiLocale = locale
         })
+        void speaker.applyVoiceLanguage(resolveVoiceLanguage(locale, ctx.locale.locale()))
       }
     })
     .catch(() => {})

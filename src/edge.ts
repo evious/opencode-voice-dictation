@@ -23,7 +23,7 @@ interface RawVoice {
 function shortName(voice: RawVoice): string {
   const friendly = voice.FriendlyName.replace(/^Microsoft\s+/i, "")
     .replace(/\s+Online.*$/i, "")
-    .replace(/\s*-\s*Spanish.*$/i, "")
+    .replace(/\s*-\s*(Spanish|English|Portuguese).*$/i, "")
     .trim()
 
   if (friendly && friendly !== voice.ShortName) return friendly
@@ -39,7 +39,7 @@ export async function listEdgeVoices(): Promise<EdgeVoiceInfo[]> {
     const voices = (await tts.getVoices()) as unknown as RawVoice[]
 
     return voices
-      .filter((voice) => voice.Locale.toLowerCase().startsWith("es-"))
+      .filter((voice) => /^(es|en|pt)-/i.test(voice.Locale))
       .map((voice) => ({
         id: voice.ShortName,
         label: `${voice.Locale} · ${shortName(voice)}`,

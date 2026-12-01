@@ -59,8 +59,11 @@ function reset() {
   state.statusLocale = undefined
   state.uiLocaleWrites = []
   state.voices = [
-    { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
-    { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
+    { id: "es-ES-XimenaNeural", label: "es-ES · Ximena", locale: "es-ES" },
+    { id: "es-MX-DaliaNeural", label: "es-MX · Dalia", locale: "es-MX" },
+    { id: "en-US-AriaNeural", label: "en-US · Aria", locale: "en-US" },
+    { id: "en-US-GuyNeural", label: "en-US · Guy", locale: "en-US" },
+    { id: "pt-BR-FranciscaNeural", label: "pt-BR · Francisca", locale: "pt-BR" },
   ]
 }
 
@@ -115,6 +118,7 @@ const mocks = {
     insertIntoPrompt: async () => ({ ok: false, method: "none", message: "" }),
   },
   "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
+  "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
       setMode(mode) {
@@ -379,6 +383,41 @@ async function run() {
 
     if (state.storageSettings.locale !== "en") throw new Error(`locale ${state.storageSettings.locale}`)
     if (!state.uiLocaleWrites.includes("en")) throw new Error("shared locale was not written")
+    cleanup()
+  })
+
+  await test("changing the interface language selects a matching voice", async () => {
+    const h = makeContext()
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["locale", "pt", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.storageSettings.locale !== "pt") throw new Error(`locale ${state.storageSettings.locale}`)
+    if (state.storageSettings.voice !== "pt-BR-FranciscaNeural") {
+      throw new Error(`voice ${state.storageSettings.voice}`)
+    }
+    cleanup()
+  })
+
+  await test("voice menu only lists the interface language", async () => {
+    const h = makeContext({ locale: "en" })
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["voice", "en-US-GuyNeural", "done"]
+
+    await command(h.layers, "settings").run()
+
+    const voiceDialog = state.selectCalls.find(
+      (call) => call.title === "Reading voice" || call.title === "Voz de lectura",
+    )
+    if (!voiceDialog) throw new Error("voice dialog missing")
+    const values = voiceDialog.options.map((option) => option.value)
+    if (values.some((value) => !value.startsWith("en-"))) {
+      throw new Error(`non-English voices: ${values.join(",")}`)
+    }
+    if (state.storageSettings.voice !== "en-US-GuyNeural") {
+      throw new Error(`voice ${state.storageSettings.voice}`)
+    }
     cleanup()
   })
 

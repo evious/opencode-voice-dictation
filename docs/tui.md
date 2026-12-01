@@ -49,7 +49,7 @@ no real pause).
 - **Maximum duration** (30/60/120/300 s)
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
 - **Read-aloud engine** (`edge`, `system`)
-- **Voice** (Edge voice list)
+- **Voice** (Edge voice list for the interface language)
 - **Rate** (0.8×, 1×, 1.2×, 1.5×)
 - **Skip code** (yes/no)
 - **Check** whisper.cpp/ffmpeg
@@ -68,7 +68,8 @@ The **interface language** is the exception: it is stored on the server and
 shared by Desktop and TUI. If you switch to English or Português in
 **Settings → Voice dictation → Interface language** in Desktop, the TUI uses it
 the next time you open `/ajustes-voz` (and vice versa). The
-`🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too.
+`🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too. The Edge voice list
+also follows this language and selects a matching voice automatically.
 
 ## Long dictations and review
 

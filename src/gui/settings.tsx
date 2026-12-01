@@ -5,6 +5,7 @@ import type { definition } from "./definition"
 import type { Speaker } from "./speak"
 import { errorMessage } from "./errors"
 import { createTranslator } from "./i18n"
+import { resolveVoiceLanguage, voicesForLanguage } from "../voice-language"
 import { VoiceRpc } from "../rpc"
 
 const FALLBACK_LOCALES = [
@@ -30,6 +31,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const ui = ctx.ui
   const prefs = ctx.stores.prefs
   const t = createTranslator(ctx, () => prefs.value.uiLocale)
+  const voiceLanguage = () => resolveVoiceLanguage(prefs.value.uiLocale, ctx.locale.locale())
   const speechPrefs = ctx.stores.speech
   const ttsPrefs = ctx.stores.tts
   const enginePrefs = ctx.stores.engine
@@ -84,6 +86,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         const { locale } = value as { locale: string }
         if (["auto", "es", "en", "pt"].includes(locale) && locale !== prefs.value.uiLocale) {
           patch({ uiLocale: locale })
+          void props.speaker.applyVoiceLanguage(resolveVoiceLanguage(locale, ctx.locale.locale()))
         }
       })
       .catch(() => {})
@@ -111,7 +114,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       })
       .catch(() => loadLocales())
 
-    void props.speaker.refreshVoices()
+    void props.speaker.refreshVoices().then(() => props.speaker.applyVoiceLanguage(voiceLanguage()))
   })
 
   const engineOptions = () => {
@@ -134,9 +137,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   }
 
   const voiceOptions = () => {
-    const list = props.speaker.voices().map((voice) => ({ value: voice.id, label: voice.label }))
-    if (ttsPrefs.value.engine === "edge") return list
-    return [{ value: "", label: t("speech.voice.auto") }, ...list]
+    const list = props.speaker.voices()
+    const filtered = ttsPrefs.value.engine === "edge" ? voicesForLanguage(list, voiceLanguage()) : list
+    const options = filtered.map((voice) => ({ value: voice.id, label: voice.label }))
+    if (ttsPrefs.value.engine === "edge") return options
+    return [{ value: "", label: t("speech.voice.auto") }, ...options]
   }
 
   const voiceValue = () =>
@@ -165,6 +170,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const setUiLocale = (value: string) => {
     patch({ uiLocale: value })
+    void props.speaker.applyVoiceLanguage(resolveVoiceLanguage(value, ctx.locale.locale()))
     void ctx.client
       .rpc(VoiceRpc)
       .setUiLocale({ locale: value })
@@ -368,7 +374,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       draft.engine = engine
     })
     props.speaker.setConfig({ engine })
-    void props.speaker.refreshVoices()
+    void props.speaker.refreshVoices().then(() => props.speaker.applyVoiceLanguage(voiceLanguage()))
   }
 
   const testWinH = async () => {

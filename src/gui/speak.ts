@@ -2,12 +2,14 @@ import { createSignal } from "solid-js"
 import type { IpcClient, SetupContext } from "@opencode/plugin/gui"
 import { VoiceRpc } from "../rpc"
 import { cleanForSpeech, chunkForSpeech } from "../speech-text"
+import { firstVoiceForLanguage } from "../voice-language"
 import { Speech } from "./contract"
 import type { definition } from "./definition"
 
 export interface VoiceOption {
   id: string
   label: string
+  locale?: string
 }
 
 export interface Speaker {
@@ -21,6 +23,7 @@ export interface Speaker {
   setConfig(input: { engine?: string; voice?: string }): void
   voices(): VoiceOption[]
   refreshVoices(): Promise<void>
+  applyVoiceLanguage(language: string): Promise<void>
   lastAssistantText(): Promise<string>
   speak(text: string): Promise<boolean>
   cancel(): void
@@ -39,7 +42,8 @@ export function createSpeaker(
   t: (key: string, params?: Record<string, string | number | boolean>) => string,
 ): Speaker {
   const prefs = ctx.stores.speech
-  const initial = ctx.stores.tts.value
+  const tts = ctx.stores.tts
+  const initial = tts.value
 
   const [engine, setEngine] = createSignal<"edge" | "system">(initial.engine === "edge" ? "edge" : "system")
   const [voice, setVoice] = createSignal(initial.voice)
@@ -85,9 +89,10 @@ export function createSpeaker(
         const list = (await ctx.client.rpc(VoiceRpc).edgeVoices({})) as unknown as Array<{
           id: string
           label: string
+          locale?: string
         }>
         if (list.length > 0) {
-          setVoices(list.map((voice) => ({ id: voice.id, label: voice.label })))
+          setVoices(list.map((voice) => ({ id: voice.id, label: voice.label, locale: voice.locale })))
           setError("")
         } else {
           setError(t("speech.edge.error"))
@@ -107,6 +112,7 @@ export function createSpeaker(
         available.map((voice) => ({
           id: voice.voiceURI,
           label: `${voice.name} — ${voice.lang}`,
+          locale: voice.lang,
         })),
       )
       setBackend("web")
@@ -125,6 +131,20 @@ export function createSpeaker(
     }
 
     setBackend("none")
+  }
+
+  const applyVoiceLanguage = async (language: string) => {
+    if (engine() !== "edge") return
+
+    if (voices().length === 0) await refreshVoices()
+
+    const picked = firstVoiceForLanguage(voices(), language)
+    if (!picked || picked.id === voice()) return
+
+    setVoice(picked.id)
+    tts.update((draft) => {
+      draft.voice = picked.id
+    })
   }
 
   const stopAudio = () => {
@@ -390,6 +410,7 @@ export function createSpeaker(
     setConfig,
     voices,
     refreshVoices,
+    applyVoiceLanguage,
     lastAssistantText,
     speak,
     cancel,
