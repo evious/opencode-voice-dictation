@@ -64,7 +64,7 @@ function modelPath(model: string | undefined): string {
   return join(rootDir(), MODELS[modelKey(model)].file)
 }
 
-function language(language: string | undefined): string {
+function language(language: string | undefined): string | undefined {
   switch (language) {
     case "es":
       return "es-ES"
@@ -75,7 +75,7 @@ function language(language: string | undefined): string {
     case "auto":
     case "":
     case undefined:
-      return "auto"
+      return undefined
     default:
       return language
   }
