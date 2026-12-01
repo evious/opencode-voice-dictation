@@ -187,15 +187,16 @@ whisper-server (persistent process)
 | Dictation engine | `whisper.cpp` on Linux; optional on Windows | Native CPU engine. |
 | Model | `base-q5_1` | `base-q5_1` (57 MB), `small-q5_1` (~180 MB), `medium-q5_0` (~514 MB), or `large-v3-turbo-q5_0` (~547 MB). |
 | Language | Automatic | Auto-detect or `es`, `en`, `pt`. |
+| Threads | Automatic | About 80% of the available CPUs, capped at 16. Override with 2–16 if needed. More threads are not always faster. |
 | ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. It is required. |
 | Download engine | — | Downloads the binary and the selected model. |
 | Check whisper.cpp | — | Shows whether the server, model, and ffmpeg are ready. |
 
 ## Approximate performance
 
-It depends on the CPU. As a reference with `base-q5_1` and 4 threads:
+It depends on the CPU. With the default Automatic thread count:
 
-| Machine | One 5–10 s phrase |
+| Machine | One 5–10 s phrase with `base-q5_1` |
 |---|---|
 | Modern laptop (4–8 cores) | ~1–3 s |
 | Modest laptop (2 cores) | ~4–10 s |
@@ -204,6 +205,14 @@ It depends on the CPU. As a reference with `base-q5_1` and 4 threads:
 and `large-v3-turbo-q5_0` are more accurate but require a fast CPU; on a modest
 laptop they can take much longer than real time. If the machine is tight on
 resources, stay on `base-q5_1` or `small-q5_1`.
+
+Automatic threads use about 80% of the available CPUs, capped at 16. Using every
+logical core can be slower because of oversubscription. For example, on an
+i7-12700KF, 16 threads were faster than 20 with `small-q5_1`; the 20-thread run
+was several times slower.
+
+You can override the value in Settings or `/ajustes-voz` with 2, 4, 6, 8, 10,
+12, or 16 threads.
 
 ## Troubleshooting
 

@@ -378,6 +378,7 @@ function host(options = {}) {
         value: {
           model: options.whisperCppModel ?? "base-q5_1",
           language: options.whisperCppLanguage ?? "auto",
+          threads: options.whisperCppThreads ?? 0,
         },
         ready: () => true,
         update: () => {},
@@ -719,6 +720,7 @@ async function run() {
     const call = h.state.whisperCppCalls[0]
     if (call.model !== "base-q5_1") throw new Error(`model ${call.model}`)
     if (call.language !== "auto") throw new Error(`language ${call.language}`)
+    if (call.threads !== 0) throw new Error(`threads ${call.threads}`)
     if (!call.audio) throw new Error("audio was not sent")
     if (h.inserted[0] !== " hola cpp") throw new Error(`inserted ${JSON.stringify(h.inserted)}`)
     if (pill.show({}).label !== "pill.idle") throw new Error("not idle after transcribing")

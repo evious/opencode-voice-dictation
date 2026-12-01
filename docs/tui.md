@@ -49,6 +49,7 @@ dictation engine; pause works with Edge (SAPI has no real pause).
 - **Microphone** (Windows whisper.cpp only)
 - **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
 - **Language** (`auto`, `es`, `en`, `pt`)
+- **Threads** (Automatic or 2–16)
 - **Maximum duration** (30/60/120/300 s)
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
 - **Read-aloud engine** (`edge`, `system`)
@@ -94,7 +95,8 @@ the engine, model, and ffmpeg from `/ajustes-voz`.
   4. Press **Comprobar whisper.cpp**.
 
 `base-q5_1` and `small-q5_1` are fastest; `medium-q5_0` and
-`large-v3-turbo-q5_0` improve accuracy but need more CPU and memory.
+`large-v3-turbo-q5_0` improve accuracy but need more CPU and memory. Threads
+default to Automatic: about 80% of the available CPUs, capped at 16.
 
 The first `/dictado` also offers to download the engine when it is missing.
 
@@ -240,7 +242,8 @@ them with `/ajustes-voz`:
       "skipCode": true,
       "locale": "auto",
       "dictation": "winh",
-      "micDevice": ""
+      "micDevice": "",
+      "threads": 0
     }
   }
 ]
@@ -259,6 +262,7 @@ them with `/ajustes-voz`:
 | `locale` | `auto` | Interface language when set to Automatic (`auto`, `es`, `en`, `pt`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
 | `dictation` | `winh` | Windows only. `winh` or `whispercpp`. |
 | `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
+| `threads` | 0 | whisper.cpp threads. `0` uses about 80% of the available CPUs (max 16); override with 2–16. |
 
 ## WSL
 

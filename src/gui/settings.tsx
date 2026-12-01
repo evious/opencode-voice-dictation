@@ -209,10 +209,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     })
   }
 
-  const patchWhisperCpp = (change: { model?: string; language?: string }) => {
+  const patchWhisperCpp = (change: { model?: string; language?: string; threads?: number }) => {
     whisperCppPrefs.update((draft) => {
       if (change.model !== undefined) draft.model = change.model
       if (change.language !== undefined) draft.language = change.language
+      if (change.threads !== undefined) draft.threads = change.threads
     })
   }
 
@@ -590,6 +591,28 @@ export function VoiceSettings(props: { speaker: Speaker }) {
                 { value: "pt", label: "Português" },
               ]}
               onChange={(value) => patchWhisperCpp({ language: value })}
+            />
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="whispercpp-threads"
+            title={t("whispercpp.threads")}
+            description={t("whispercpp.threads.description")}
+          >
+            <ui.Select
+              label={t("whispercpp.threads")}
+              value={String(whisperCppPrefs.value.threads)}
+              options={[
+                { value: "0", label: t("whispercpp.threads.auto") },
+                { value: "2", label: "2" },
+                { value: "4", label: "4" },
+                { value: "6", label: "6" },
+                { value: "8", label: "8" },
+                { value: "10", label: "10" },
+                { value: "12", label: "12" },
+                { value: "16", label: "16" },
+              ]}
+              onChange={(value) => patchWhisperCpp({ threads: Number(value) || 0 })}
             />
           </ui.SettingsRow>
 

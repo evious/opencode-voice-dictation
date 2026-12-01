@@ -206,6 +206,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
             mime: blob.type,
             language: whisperCpp.value.language,
             model: whisperCpp.value.model,
+            threads: whisperCpp.value.threads,
           })
         : await ctx.client.rpc(VoiceRpc).whisperTranscribe({
             audio,
@@ -538,6 +539,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         { id: "whisper-test", title: t("whisper.test"), keywords: "whisper check comprobar" },
         { id: "whispercpp-model", title: t("whispercpp.model"), keywords: "whisper.cpp model modelo" },
         { id: "whispercpp-language", title: t("whispercpp.language"), keywords: "whisper.cpp language idioma" },
+        { id: "whispercpp-threads", title: t("whispercpp.threads"), keywords: "whisper.cpp threads hilos cpu" },
         { id: "whispercpp-ffmpeg", title: t("whispercpp.ffmpeg"), keywords: "whisper.cpp ffmpeg audio convertir" },
         { id: "whispercpp-install", title: t("whispercpp.install"), keywords: "whisper.cpp download descargar instalar" },
         { id: "whispercpp-test", title: t("whispercpp.test"), keywords: "whisper.cpp check comprobar" },

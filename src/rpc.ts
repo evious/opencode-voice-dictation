@@ -196,6 +196,7 @@ export const VoiceRpc = {
           mime: { type: "string" },
           language: { type: "string" },
           model: { type: "string" },
+          threads: { type: "number" },
         },
         required: ["audio", "mime", "language", "model"],
         additionalProperties: false,

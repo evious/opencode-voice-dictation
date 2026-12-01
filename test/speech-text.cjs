@@ -20,6 +20,7 @@ const { cleanForSpeech, chunkForSpeech } = loadTs(join(__dirname, "..", "src", "
 const { resolveVoiceLanguage, voicesForLanguage, firstVoiceForLanguage } = loadTs(
   join(__dirname, "..", "src", "voice-language.ts"),
 )
+const { resolveWhisperThreads } = loadTs(join(__dirname, "..", "src", "whispercpp", "threads.ts"))
 const root = join(__dirname, "..")
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 
@@ -91,6 +92,15 @@ test("voicesForLanguage filters and falls back to every voice", () => {
   equal(voicesForLanguage(voices, "fr").length, 3, "fallback")
   equal(firstVoiceForLanguage(voices, "en")?.id, "en", "first english")
   equal(firstVoiceForLanguage(voices, "fr"), undefined, "no french")
+})
+
+test("whisper.cpp threads use automatic values and manual overrides", () => {
+  equal(resolveWhisperThreads(0, 20), 16, "20 cpus")
+  equal(resolveWhisperThreads(undefined, 8), 6, "8 cpus")
+  equal(resolveWhisperThreads(0, 4), 3, "4 cpus")
+  equal(resolveWhisperThreads(0, 1), 1, "1 cpu")
+  equal(resolveWhisperThreads(8, 20), 8, "manual")
+  equal(resolveWhisperThreads(100, 20), 32, "clamped")
 })
 
 test("package exports the TUI part", () => {

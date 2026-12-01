@@ -401,6 +401,7 @@ async function run() {
     const call = state.transcribeCalls[0]
     if (call.model !== "small-q5_1") throw new Error(`model ${call.model}`)
     if (call.language !== "es") throw new Error(`language ${call.language}`)
+    if (call.threads !== 0) throw new Error(`threads ${call.threads}`)
     if (call.mime !== "audio/wav") throw new Error(`mime ${call.mime}`)
     if (call.audio !== "YXVkaW8=") throw new Error("audio not forwarded")
     if (state.insertCalls.length !== 1) throw new Error(`insert calls ${state.insertCalls.length}`)
@@ -620,6 +621,23 @@ async function run() {
     if (!values.includes("medium-q5_0") || !values.includes("large-v3-turbo-q5_0")) {
       throw new Error(`options ${values.join(",")}`)
     }
+    cleanup()
+  })
+
+  await test("settings menu changes whisper.cpp threads", async () => {
+    const h = makeContext()
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["threads", "12", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.storageSettings.threads !== 12) {
+      throw new Error(`threads ${state.storageSettings.threads}`)
+    }
+    const dialog = state.selectCalls.find((call) => call.title === "Hilos de whisper.cpp")
+    if (!dialog) throw new Error("threads dialog missing")
+    const values = dialog.options.map((option) => option.value)
+    if (!values.includes("0") || !values.includes("16")) throw new Error(`options ${values.join(",")}`)
     cleanup()
   })
 

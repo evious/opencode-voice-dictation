@@ -140,7 +140,8 @@ Options in `opencode.jsonc`:
       "engine": "edge",
       "locale": "auto",
       "dictation": "winh",
-      "micDevice": ""
+      "micDevice": "",
+      "threads": 0
     }
   }
 ]
@@ -156,6 +157,8 @@ Options in `opencode.jsonc`:
 - `dictation`: Windows only. `winh` or `whispercpp`.
 - `micDevice`: Windows only. DirectShow microphone name; empty selects the first
   available device.
+- `threads`: whisper.cpp threads. `0` uses about 80 % of the available CPUs
+  (max 16). Set `2`, `4`, `8`, `12`, `16`, etc. to override it.
 
 You can also change these options without editing JSON from `/ajustes-voz`. The
 menu saves to the TUI's durable store; `opencode.jsonc` only seeds the values
@@ -360,6 +363,7 @@ roadmap will only require an API key.
 | Check WhisperX | — | Starts the worker and validates the GPU/model. |
 | Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB), `small-q5_1` (180 MB), `medium-q5_0` (514 MB), or `large-v3-turbo-q5_0` (547 MB). Larger models are more accurate but slower on CPU. |
 | Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or `es`, `en`, `pt`. |
+| Threads (whisper.cpp) | Automatic | Windows/Linux. Automatic uses about 80% of the available CPUs (max 16). Override with 2, 4, 8, 12, 16, etc. More threads are not always faster. |
 | ffmpeg | — | Windows/Linux. Shows whether it is installed and offers **Install ffmpeg** (winget on Windows, system password on Linux). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
@@ -467,10 +471,13 @@ most important ones.
   time or slightly slower; `small-q5_1` improves accuracy at the cost of CPU and
   memory. `medium-q5_0` and `large-v3-turbo-q5_0` are more accurate but noticeably
   slower on CPU. There is no GPU support in the native download yet.
+- whisper.cpp threads default to Automatic: about 80% of the available CPUs,
+  capped at 16. Using every logical core can be slower; override the value in
+  Settings if needed.
 - The official `whisper.cpp` binary is for Ubuntu (recent glibc) and Windows x64.
   On older Linux distros or unusual architectures you would have to compile it
   by hand. Windows ARM64 runs the x64 build through emulation.
-- The first use downloads ~10 MB of binary and 57–180 MB of model. After that it
+- The first use downloads ~10 MB of binary and 57–547 MB of model. After that it
   works without internet.
 - Win+H mode sends the shortcut with `keybd_event`. Kaspersky or Windows UIPI
   protection may block it; in that case use `System.Speech`.

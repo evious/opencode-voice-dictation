@@ -44,6 +44,7 @@ type TuiSettings = {
   locale: string
   dictation: string
   micDevice: string
+  threads: number
 }
 
 type Active = {
@@ -110,6 +111,7 @@ export default Plugin.define({
         : "auto",
       dictation: optionString("dictation", "winh") === "whispercpp" ? "whispercpp" : "winh",
       micDevice: optionString("micDevice", ""),
+      threads: Math.max(0, Math.min(32, Math.round(optionNumber("threads", 0)))),
     }
 
     const [settings, updateSettings] = context.storage.store<TuiSettings>("settings", { initial })
@@ -396,6 +398,7 @@ export default Plugin.define({
           mime: captured.mime,
           language: settings.language,
           model: settings.model,
+          threads: settings.threads,
         })) as { text: string; language: string }
 
         const text = result.text.trim()
@@ -647,6 +650,11 @@ export default Plugin.define({
           options.push(
             { title: "Modelo", value: "model", description: settings.model },
             { title: "Idioma", value: "language", description: settings.language },
+            {
+              title: "Hilos",
+              value: "threads",
+              description: settings.threads && settings.threads > 0 ? String(settings.threads) : "Automático",
+            },
             { title: "Duración máxima", value: "maxSeconds", description: `${settings.maxSeconds} s` },
             { title: "Inserción", value: "insert", description: settings.insert },
           )
@@ -783,6 +791,30 @@ export default Plugin.define({
             await updateSettings((draft) => {
               draft.language = value
             })
+          }
+          continue
+        }
+
+        if (choice === "threads") {
+          const value = await ui.dialog.select({
+            title: "Hilos de whisper.cpp",
+            current: String(settings.threads),
+            options: [
+              { title: "Automático", value: "0", description: "80 % de las CPU, máximo 16" },
+              { title: "2", value: "2" },
+              { title: "4", value: "4" },
+              { title: "6", value: "6" },
+              { title: "8", value: "8" },
+              { title: "10", value: "10" },
+              { title: "12", value: "12" },
+              { title: "16", value: "16" },
+            ],
+          })
+          if (value !== undefined) {
+            await updateSettings((draft) => {
+              draft.threads = Number(value) || 0
+            })
+            prepared = false
           }
           continue
         }

@@ -12,8 +12,9 @@ import {
   writeFileSync,
 } from "node:fs"
 import { connect } from "node:net"
-import { homedir, tmpdir } from "node:os"
+import { availableParallelism, homedir, tmpdir } from "node:os"
 import { join } from "node:path"
+import { resolveWhisperThreads } from "./threads.js"
 
 const RELEASE = "v1.9.2"
 const X64_TARBALL = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}/whisper-bin-ubuntu-x64.tar.gz`
@@ -406,6 +407,7 @@ interface StartState {
   port: number
   model: string
   language: string
+  threads: number
   stderr: string
 }
 
@@ -440,11 +442,12 @@ export class WhisperCppEngine {
     })
   }
 
-  private async ensure(model: string, language: string): Promise<number> {
+  private async ensure(model: string, language: string, threads?: number): Promise<number> {
     const file = modelFile(model)
     const lang = language || "auto"
+    const count = resolveWhisperThreads(threads, availableParallelism())
 
-    if (this.state && this.state.model === file && this.state.language === lang) {
+    if (this.state && this.state.model === file && this.state.language === lang && this.state.threads === count) {
       return this.state.port
     }
 
@@ -462,7 +465,7 @@ export class WhisperCppEngine {
     const port = 18081 + Math.floor(Math.random() * 500)
     const child = spawn(
       binaryPath(),
-      ["-m", modelPath(file), "-l", lang, "-t", "4", "--host", "127.0.0.1", "--port", String(port)],
+      ["-m", modelPath(file), "-l", lang, "-t", String(count), "--host", "127.0.0.1", "--port", String(port)],
       {
         cwd: serverCwd(),
         env:
@@ -477,7 +480,7 @@ export class WhisperCppEngine {
       },
     )
 
-    const state: StartState = { child, port, model: file, language: lang, stderr: "" }
+    const state: StartState = { child, port, model: file, language: lang, threads: count, stderr: "" }
     this.state = state
 
     child.stderr?.setEncoding("utf8")
@@ -514,6 +517,7 @@ export class WhisperCppEngine {
     mime: string
     language: string
     model: string
+    threads?: number
   }): Promise<WhisperCppResult> {
     const ffmpeg = await detectFfmpeg()
 
@@ -524,7 +528,7 @@ export class WhisperCppEngine {
       )
     }
 
-    const port = await this.ensure(input.model, input.language)
+    const port = await this.ensure(input.model, input.language, input.threads)
 
     const dir = join(tmpdir(), "opencode-voice-dictation")
     mkdirSync(dir, { recursive: true })
