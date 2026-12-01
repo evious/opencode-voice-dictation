@@ -14,6 +14,7 @@ import type { definition } from "./definition"
 import { createTranslator } from "./i18n"
 import { resolveVoiceLanguage } from "../voice-language"
 import { createSpeaker, type Speaker } from "./speak"
+import { startPcmStreaming, type PcmStream } from "./stream-recorder"
 import { VoiceSettings } from "./settings"
 import { blobToBase64, startRecording, type Recording } from "./recorder"
 import { errorMessage } from "./errors"
@@ -61,6 +62,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const engine = ctx.stores.engine
   const whisper = ctx.stores.whisper
   const whisperCpp = ctx.stores.whispercpp
+  const nemotron = ctx.stores.nemotron
   const [windowsActive, setWindowsActive] = createSignal(false)
   const [whisperState, setWhisperState] = createSignal<"idle" | "recording" | "transcribing">("idle")
 
@@ -95,10 +97,15 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     .catch(() => {})
 
   const localMode = () =>
-    engine.value.mode === "whisper" || engine.value.mode === "whispercpp" ? engine.value.mode : undefined
+    engine.value.mode === "whisper" || engine.value.mode === "whispercpp" || engine.value.mode === "nemotron"
+      ? engine.value.mode
+      : undefined
 
   let targetSession: string | undefined
   let recording: Recording | undefined
+  let nemotronStream: PcmStream | undefined
+  let nemotronId: string | undefined
+  let nemotronInserted = ""
 
   const reason = (code: string, detail: string, available: readonly string[]) => {
     switch (code) {
@@ -160,12 +167,131 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       })
   }
 
-  const localError = () => t(localMode() === "whispercpp" ? "error.whispercpp" : "error.whisper")
+  const localError = () =>
+    t(
+      localMode() === "whispercpp"
+        ? "error.whispercpp"
+        : localMode() === "nemotron"
+          ? "error.nemotron"
+          : "error.whisper",
+    )
+
+  const insertDelta = (text: string) => {
+    if (!text) return
+    const composer = ctx.screen.current()?.composer
+    if (!composer) return
+    const existing = composer.text()
+    const separator = nemotronInserted.length === 0 && existing.length > 0 && !/\s$/.test(existing) ? " " : ""
+    composer.insert(separator + text)
+  }
+
+  const startNemotron = async () => {
+    const session = ctx.sessions.current()?.key
+    if (!session) {
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: t("read.noSession"),
+      })
+      return
+    }
+
+    try {
+      const { id } = (await ctx.client.rpc(VoiceRpc).nemotronStart({
+        language: nemotron.value.language,
+        model: nemotron.value.model,
+      })) as { id: string }
+      nemotronId = id
+      nemotronInserted = ""
+      targetSession = session
+
+      nemotronStream = await startPcmStreaming({
+        chunkMs: nemotron.value.chunkMs,
+        onChunk: async (pcm) => {
+          if (targetSession !== session) return
+          const update = (await ctx.client.rpc(VoiceRpc).nemotronFeed({ id, pcm })) as {
+            committed: string
+            tentative: string
+          }
+          if (targetSession !== session) return
+          if (update.committed.length > nemotronInserted.length) {
+            insertDelta(update.committed.slice(nemotronInserted.length))
+            nemotronInserted = update.committed
+          }
+        },
+      })
+      setWhisperState("recording")
+    } catch (cause) {
+      if (nemotronId) void ctx.client.rpc(VoiceRpc).nemotronCancel({ id: nemotronId }).catch(() => {})
+      nemotronId = undefined
+      setWhisperState("idle")
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: errorMessage(cause, localError()),
+      })
+    }
+  }
+
+  const stopNemotron = async () => {
+    const current = nemotronStream
+    const id = nemotronId
+    nemotronStream = undefined
+    nemotronId = undefined
+    if (!current || !id) {
+      setWhisperState("idle")
+      return
+    }
+
+    setWhisperState("transcribing")
+    try {
+      await current.stop()
+      const result = (await ctx.client.rpc(VoiceRpc).nemotronStop({ id })) as { text: string }
+      const final = result.text.trim()
+
+      if (targetSession && ctx.sessions.current()?.key !== targetSession) {
+        ctx.toast.show({ variant: "error", title: t("error.title"), description: t("toast.discarded") })
+        return
+      }
+
+      if (!final) {
+        ctx.toast.show({
+          variant: "default",
+          title: t("pill.title"),
+          description: t("nemotron.empty"),
+        })
+        return
+      }
+
+      if (final.startsWith(nemotronInserted)) {
+        insertDelta(final.slice(nemotronInserted.length))
+      } else if (final.length > nemotronInserted.length) {
+        insertDelta(final.slice(nemotronInserted.length))
+      }
+      nemotronInserted = final
+      ctx.screen.current()?.composer.focus()
+    } catch (cause) {
+      const message = errorMessage(cause, localError())
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: message.includes("FFMPEG_MISSING") ? t("error.ffmpeg") : message,
+      })
+    } finally {
+      setWhisperState("idle")
+    }
+  }
 
   const startLocal = async () => {
     if (whisperState() !== "idle") return
     speaker.cancel()
 
+    if (localMode() === "nemotron") {
+      await startNemotron()
+      return
+    }
+
+    targetSession = ctx.sessions.current()?.key
     try {
       recording = await startRecording()
       setWhisperState("recording")
@@ -179,6 +305,15 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }
 
   const cancelLocal = () => {
+    const stream = nemotronStream
+    nemotronStream = undefined
+    stream?.cancel()
+    if (nemotronId) {
+      const id = nemotronId
+      nemotronId = undefined
+      void ctx.client.rpc(VoiceRpc).nemotronCancel({ id }).catch(() => {})
+    }
+
     const current = recording
     recording = undefined
     if (current) void current.stop().catch(() => {})
@@ -186,6 +321,11 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }
 
   const stopLocal = async () => {
+    if (localMode() === "nemotron") {
+      await stopNemotron()
+      return
+    }
+
     const current = recording
     recording = undefined
 
@@ -208,13 +348,20 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
             model: whisperCpp.value.model,
             threads: whisperCpp.value.threads,
           })
-        : await ctx.client.rpc(VoiceRpc).whisperTranscribe({
-            audio,
-            mime: blob.type,
-            language: whisper.value.language,
-            python: whisper.value.python,
-            model: whisper.value.model,
-          })) as { text: string; language: string }
+        : mode === "nemotron"
+          ? await ctx.client.rpc(VoiceRpc).nemotronTranscribe({
+              audio,
+              mime: blob.type,
+              language: nemotron.value.language,
+              model: nemotron.value.model,
+            })
+          : await ctx.client.rpc(VoiceRpc).whisperTranscribe({
+              audio,
+              mime: blob.type,
+              language: whisper.value.language,
+              python: whisper.value.python,
+              model: whisper.value.model,
+            })) as { text: string; language: string }
 
       const text = result.text.trim()
 
@@ -222,7 +369,9 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         ctx.toast.show({
           variant: "default",
           title: t("pill.title"),
-          description: t(mode === "whispercpp" ? "whispercpp.empty" : "whisper.empty"),
+          description: t(
+            mode === "whispercpp" ? "whispercpp.empty" : mode === "nemotron" ? "nemotron.empty" : "whisper.empty",
+          ),
         })
         return
       }
@@ -372,8 +521,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
           }
     }
 
-    if (engine.value.mode === "whisper" || engine.value.mode === "whispercpp") {
-      const title = t(engine.value.mode === "whispercpp" ? "pill.whispercpp" : "pill.whisper")
+    if (engine.value.mode === "whisper" || engine.value.mode === "whispercpp" || engine.value.mode === "nemotron") {
+      const title = t(
+        engine.value.mode === "whispercpp"
+          ? "pill.whispercpp"
+          : engine.value.mode === "nemotron"
+            ? "pill.nemotron"
+            : "pill.whisper",
+      )
 
       if (whisperState() === "recording") {
         return {
@@ -543,6 +698,11 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         { id: "whispercpp-ffmpeg", title: t("whispercpp.ffmpeg"), keywords: "whisper.cpp ffmpeg audio convertir" },
         { id: "whispercpp-install", title: t("whispercpp.install"), keywords: "whisper.cpp download descargar instalar" },
         { id: "whispercpp-test", title: t("whispercpp.test"), keywords: "whisper.cpp check comprobar" },
+        { id: "nemotron-model", title: t("nemotron.model"), keywords: "nemotron model modelo" },
+        { id: "nemotron-language", title: t("nemotron.language"), keywords: "nemotron language idioma" },
+        { id: "nemotron-chunk", title: t("nemotron.chunk"), keywords: "nemotron stream chunk latency" },
+        { id: "nemotron-install", title: t("nemotron.install"), keywords: "nemotron download descargar instalar" },
+        { id: "nemotron-test", title: t("nemotron.test"), keywords: "nemotron check comprobar" },
         { id: "rate", title: t("speech.rate"), keywords: "read aloud speed velocidad lectura" },
         { id: "skip-code", title: t("speech.skipCode"), keywords: "read aloud code codigo lectura" },
         { id: "preview", title: t("speech.preview"), keywords: "read aloud test voice probar voz" },

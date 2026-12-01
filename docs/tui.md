@@ -8,7 +8,7 @@ whisper.cpp.
 
 | Command | Shortcut | Action |
 |---|---|---|
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H or whisper.cpp. Linux: starts/stops recording and transcribes. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu. |
@@ -37,32 +37,34 @@ The labels follow the interface language; with the Spanish interface they are
 
 The buttons call the same actions as `/dictado`, `/leer`, and `/pausar`. Clicks
 depend on the terminal sending mouse events; if it does not, use the commands or
-shortcuts. On Windows, `Dictate` uses Win+H or whisper.cpp depending on the
-dictation engine; pause works with Edge (SAPI has no real pause).
+shortcuts. On Windows, `Dictate` uses Win+H, whisper.cpp or Nemotron depending
+on the dictation engine; pause works with Edge (SAPI has no real pause).
 
 ## TUI settings
 
 `/ajustes-voz` opens a menu with the options the TUI uses:
 
 - **Interface language** (`es`, `en`, `pt`), shared with Desktop
-- **Dictation engine** (Windows only: `winh` or `whispercpp`)
-- **Microphone** (Windows whisper.cpp only)
+- **Dictation engine** (Windows: `winh`, `whispercpp`, `nemotron`; Linux: `whispercpp`, `nemotron`)
+- **Microphone** (Windows local engines)
 - **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
+- **Nemotron model** (`q8_0`, `q5_k_m`, `q4_k_m`)
 - **Language** (`auto`, `es`, `en`, `pt`)
 - **Threads** (Automatic or 2–16)
+- **Streaming chunk** (240/480/1120 ms)
 - **Maximum duration** (30/60/120/300 s)
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
 - **Read-aloud engine** (`edge`, `system`)
 - **Voice** (Edge voice list for the interface language)
 - **Rate** (0.8×, 1×, 1.2×, 1.5×)
 - **Skip code** (yes/no)
-- **Check** whisper.cpp/ffmpeg
-- **Install** whisper.cpp or ffmpeg
+- **Check** whisper.cpp/Nemotron/ffmpeg
+- **Install** whisper.cpp, Nemotron or ffmpeg
 - **Reset** to the `opencode.jsonc` values
 
-On Windows, choosing `whisper.cpp` shows the model, language, duration,
-insertion, microphone, and engine installation options. With Win+H those local
-options are hidden.
+On Windows, choosing `whisper.cpp` or `Nemotron Streaming (local)` shows the
+local model, language, duration, insertion, microphone, and engine installation
+options. With Win+H those local options are hidden.
 
 The Edge voice list follows the interface language and selects a matching voice
 automatically.
@@ -109,6 +111,16 @@ The first `/dictado` also offers to download the engine when it is missing.
 
 The first download needs internet. Binaries come from the official
 `ggml-org/whisper.cpp` releases and models from Hugging Face. Audio stays local.
+
+### Nemotron Streaming
+
+- Open `/ajustes-voz` → **Motor de dictado** → `Nemotron Streaming (local)`.
+- Choose **Modelo Nemotron** (`q8_0`, `q5_k_m`, `q4_k_m`).
+- Use **Instalar Nemotron** to download the GGUF model.
+- Install ffmpeg if it is missing.
+- The TUI transcribes in batch: records, stops, then inserts the text.
+
+Desktop uses the same model with live partial text while you speak.
 
 ## Long dictations and review
 
@@ -243,7 +255,9 @@ them with `/ajustes-voz`:
       "locale": "auto",
       "dictation": "winh",
       "micDevice": "",
-      "threads": 0
+      "threads": 0,
+      "nemotronModel": "q5_k_m",
+      "chunkMs": 240
     }
   }
 ]
@@ -260,9 +274,11 @@ them with `/ajustes-voz`:
 | `rate` | 1 | Read-aloud rate. |
 | `skipCode` | true | Skips code blocks when reading. |
 | `locale` | `auto` | Interface language when set to Automatic (`auto`, `es`, `en`, `pt`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
-| `dictation` | `winh` | Windows only. `winh` or `whispercpp`. |
+| `dictation` | `winh` | Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or `nemotron`. |
 | `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
 | `threads` | 0 | whisper.cpp threads. `0` uses about 80% of the available CPUs (max 16); override with 2–16. |
+| `nemotronModel` | `q5_k_m` | Nemotron GGUF model (`q8_0`, `q5_k_m`, `q4_k_m`). |
+| `chunkMs` | 240 | Nemotron streaming chunk (`240`, `480`, `1120` ms). |
 
 ## WSL
 

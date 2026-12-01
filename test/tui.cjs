@@ -199,7 +199,7 @@ function makeContext(options = {}) {
         return "YXVkaW8="
       },
       edgeVoices: async () => state.voices,
-      capabilities: async () => ({ platform: "win32", engines: ["windows", "system", "whisper", "whispercpp"] }),
+      capabilities: async () => ({ platform: "win32", engines: ["windows", "system", "whisper", "whispercpp", "nemotron"] }),
       whisperCppStatus: async () => ({
         installed: true,
         ready: false,
@@ -212,6 +212,9 @@ function makeContext(options = {}) {
       whisperCppInstall: async () => ({ ok: true, model: "base-q5_1", error: "" }),
       whisperCppInstallFfmpeg: async () => ({ ok: true, error: "", command: "" }),
       whisperCppTranscribe: async () => ({ text: "hola windows", language: "es" }),
+      nemotronStatus: async () => ({ installed: true, model: "q5_k_m", size: 560 * 1024 * 1024, runtime: true, backend: "CPU", error: "" }),
+      nemotronInstall: async (input) => ({ ok: true, model: input.model, error: "" }),
+      nemotronTranscribe: async () => ({ text: "hola nemotron", language: "es" }),
       uiSettings: async () => ({ locale: "auto" }),
       setUiLocale: async (input) => {
         state.uiLocaleWrites.push(input.locale)

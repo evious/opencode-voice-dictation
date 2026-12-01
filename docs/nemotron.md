@@ -1,0 +1,109 @@
+# Nemotron Streaming (local)
+
+The plugin can use NVIDIA's **Nemotron 3.5 ASR Streaming 0.6B** locally through
+[`transcribe.cpp`](https://github.com/handy-computer/transcribe.cpp). It is a
+cache-aware FastConformer-RNNT model with native punctuation, capitalization,
+language ID and low-latency streaming.
+
+Audio never leaves the computer. The model is downloaded once and then runs
+offline.
+
+## Models
+
+| Model | Size | Notes |
+|---|---:|---|
+| `Q8_0` | 751 MB | Highest accuracy |
+| `Q5_K_M` | 560 MB | Balanced default |
+| `Q4_K_M` | 496 MB | Smallest and fastest |
+
+The model supports Spanish (`es-ES`), English (`en-US`), Portuguese (`pt-BR`)
+and `auto` language detection.
+
+## Requirements
+
+- **OpenCode Desktop** on Windows or Linux.
+- **ffmpeg**. The plugin can install it with `winget` on Windows or
+  `pkexec`/`apt-get` on Linux.
+- **Windows**: Microsoft Visual C++ 2015–2022 Redistributable (x64), version
+  14.40 or newer.
+- **Optional GPU**: the npm build uses the **Vulkan** backend when available and
+  falls back to CPU. On Windows, install/update the NVIDIA/AMD/Intel Vulkan
+  driver.
+- **Internet the first time** to download the GGUF from Hugging Face.
+
+## Install from Settings
+
+1. Open **Settings → Voice dictation**.
+2. Choose **Nemotron Streaming (local)** as the dictation engine.
+3. Choose the model (`Q8_0`, `Q5_K_M` or `Q4_K_M`).
+4. Press **Download engine**.
+5. Press **Check Nemotron**.
+6. Start dictating.
+
+The model is stored in:
+
+```text
+Windows: %LOCALAPPDATA%\opencode-voice-dictation\nemotron\
+Linux:   ~/.local/share/opencode-voice-dictation/nemotron/
+```
+
+## Desktop: live streaming
+
+With Nemotron selected, the Desktop plugin captures **16 kHz mono PCM** with Web
+Audio and sends chunks of 240, 480 or 1120 ms to the server. The server feeds them
+to the streaming session and returns:
+
+- `committed`: append-only stable text.
+- `tentative`: text that may still change.
+
+Committed text is inserted into the composer while you speak. When you stop, the
+final text is committed and the composer is focused.
+
+For lower latency, choose a smaller chunk. For potentially better accuracy,
+choose a larger chunk.
+
+## TUI
+
+The TUI uses Nemotron in **batch** mode: `/dictado` records a WAV, transcribes it
+when you stop, and inserts the text. Live partial text in the TUI is a future
+improvement.
+
+Open `/ajustes-voz` → **Motor de dictado** → `Nemotron Streaming (local)` and
+install the model there if needed.
+
+## Configuration
+
+Initial values in `opencode.jsonc`:
+
+```jsonc
+"plugins": [
+  {
+    "package": "opencode-voice-dictation",
+    "options": {
+      "dictation": "nemotron",
+      "nemotronModel": "q5_k_m",
+      "chunkMs": 240,
+      "language": "auto"
+    }
+  }
+]
+```
+
+## Troubleshooting
+
+| Symptom | Cause / solution |
+|---|---|
+| “Nemotron is not installed” | Settings → Voice dictation → **Download engine**. |
+| “runtime unavailable” | The native `transcribe-cpp` package did not load. Reinstall the plugin and check the OpenCode server log. On Windows, install the VC++ 2015–2022 Redistributable. |
+| It uses CPU instead of the GPU | The Vulkan driver/loader is missing. Update the GPU driver. CPU still works. |
+| The first transcription is slow | The model is loading. Later runs are faster. |
+| No text appears | Check the microphone level and `ffmpeg`. In the TUI, run `/ajustes-voz` → **Comprobar Nemotron**. |
+| Out of memory | Use `Q4_K_M` or `Q5_K_M` instead of `Q8_0`. |
+| Windows blocks the native library | Allow the OpenCode plugin folder in antivirus/SmartScreen if you trust the package. |
+
+## Privacy and license
+
+- Audio is processed locally by `transcribe.cpp`.
+- The model comes from Hugging Face; after the first download it works offline.
+- The model is licensed under **OpenMDW-1.1**. The runtime is MIT.
+- The plugin does not send audio to NVIDIA, Microsoft or any cloud service.

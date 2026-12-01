@@ -25,7 +25,7 @@ const insertModule = loadTs(join(root, "src", "tui", "insert.ts"))
 const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const state = {
-  capabilities: { platform: "linux", engines: ["whispercpp"] },
+  capabilities: { platform: "linux", engines: ["whispercpp", "nemotron"] },
   status: {
     installed: true,
     ready: false,
@@ -53,6 +53,7 @@ const state = {
   recordStops: 0,
   recordCancels: 0,
   transcribeCalls: [],
+  nemotronCalls: [],
   insertCalls: [],
   edgeCalls: [],
   listCalls: [],
@@ -72,7 +73,7 @@ const state = {
 }
 
 function reset() {
-  state.capabilities = { platform: "linux", engines: ["whispercpp"] }
+  state.capabilities = { platform: "linux", engines: ["whispercpp", "nemotron"] }
   state.status = {
     installed: true,
     ready: false,
@@ -100,6 +101,7 @@ function reset() {
   state.recordStops = 0
   state.recordCancels = 0
   state.transcribeCalls = []
+  state.nemotronCalls = []
   state.insertCalls = []
   state.edgeCalls = []
   state.listCalls = []
@@ -271,6 +273,12 @@ function makeContext(options = {}) {
       state.transcribeCalls.push(input)
       if (state.transcribeError) throw state.transcribeError
       return state.transcript
+    },
+    nemotronStatus: async () => ({ installed: true, model: "q5_k_m", size: 560 * 1024 * 1024, runtime: true, backend: "CPU", error: "" }),
+    nemotronInstall: async (input) => ({ ok: true, model: input.model, error: "" }),
+    nemotronTranscribe: async (input) => {
+      state.nemotronCalls.push(input)
+      return { text: "texto nemotron", language: "es" }
     },
     edgeSpeak: async (input) => {
       state.edgeCalls.push(input)
@@ -638,6 +646,27 @@ async function run() {
     if (!dialog) throw new Error("threads dialog missing")
     const values = dialog.options.map((option) => option.value)
     if (!values.includes("0") || !values.includes("16")) throw new Error(`options ${values.join(",")}`)
+    cleanup()
+  })
+
+  await test("records and transcribes with Nemotron in Linux", async () => {
+    const h = makeContext({ dictation: "nemotron", nemotronModel: "q5_k_m", language: "es", maxSeconds: 30 })
+    const cleanup = definition.setup(h.context)
+    const dictate = command(h.layers, "dictate")
+
+    await dictate.run()
+    if (state.recordStarts.length !== 1) throw new Error("recording did not start")
+
+    await dictate.run()
+    await tick(20)
+
+    if (state.nemotronCalls.length !== 1) throw new Error(`nemotron calls ${state.nemotronCalls.length}`)
+    const call = state.nemotronCalls[0]
+    if (call.model !== "q5_k_m") throw new Error(`model ${call.model}`)
+    if (call.language !== "es") throw new Error(`language ${call.language}`)
+    if (!h.toasts.some((toast) => toast.message.includes("Dictado insertado"))) {
+      throw new Error(`toasts ${JSON.stringify(h.toasts)}`)
+    }
     cleanup()
   })
 

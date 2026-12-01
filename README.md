@@ -8,7 +8,7 @@ and the TUI:
   `System.Speech` engine from Settings.
 - **Read aloud**: press “Read” and the last response is spoken.
 - **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
-  use Win+H or whisper.cpp; on Linux it records and transcribes with whisper.cpp.
+  use Win+H, whisper.cpp or Nemotron; on Linux it uses whisper.cpp or Nemotron.
   Also `<leader>d`, `<leader>v`, and `<leader>p`.
 - **Accurate dictation**: by default it delegates to Windows Voice Typing
   (Win+H).
@@ -18,6 +18,9 @@ and the TUI:
   or Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
 - **Native Windows whisper.cpp**: download and run `whisper.cpp` on the CPU from
   Settings, without WSL or Python.
+- **Nemotron Streaming (local)**: GPU/CPU streaming transcription with partial
+  text while you speak. Downloads a GGUF model once; audio stays local. See
+  [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md).
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
@@ -65,6 +68,7 @@ plugin can download the engine, model, and ffmpeg from its own settings.
 | **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → Voice dictation**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
 | **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
 | **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
+| **Nemotron (Desktop/TUI)** | Settings → Voice dictation → `Nemotron Streaming (local)` → **Download engine**. Desktop shows partial text while you speak; TUI transcribes in batch. |
 
 **Desktop downloads only when you press the button.** The TUI offers a download
 dialog when you dictate without the engine installed.
@@ -79,7 +83,7 @@ last response without leaving the terminal:
 
 | Command | Shortcut | Action |
 | --- | --- | --- |
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H or whisper.cpp. Linux: records and transcribes with whisper.cpp. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu: model, language, insertion, voice, rate, etc. |
@@ -141,7 +145,9 @@ Options in `opencode.jsonc`:
       "locale": "auto",
       "dictation": "winh",
       "micDevice": "",
-      "threads": 0
+      "threads": 0,
+      "nemotronModel": "q5_k_m",
+      "chunkMs": 240
     }
   }
 ]
@@ -154,11 +160,14 @@ Options in `opencode.jsonc`:
 - `voice`, `rate`, `skipCode`: same as in the GUI.
 - `locale`: initial interface language (`auto`, `es`, `en`, `pt`). The value
   chosen in `/ajustes-voz` or in Desktop is shared and takes precedence.
-- `dictation`: Windows only. `winh` or `whispercpp`.
+- `dictation`: Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or
+  `nemotron`.
 - `micDevice`: Windows only. DirectShow microphone name; empty selects the first
   available device.
 - `threads`: whisper.cpp threads. `0` uses about 80 % of the available CPUs
   (max 16). Set `2`, `4`, `8`, `12`, `16`, etc. to override it.
+- `nemotronModel`: `q8_0`, `q5_k_m` or `q4_k_m`.
+- `chunkMs`: Nemotron streaming chunk in milliseconds (`240`, `480`, `1120`).
 
 You can also change these options without editing JSON from `/ajustes-voz`. The
 menu saves to the TUI's durable store; `opencode.jsonc` only seeds the values
@@ -332,25 +341,26 @@ not end with a space, a separating space is added (configurable).
 | System.Speech | Windows, offline | Available |
 | Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
 | Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
+| Nemotron Streaming (local) | Windows/Linux, CPU/Vulkan, 496–751 MB model | Optional · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
 
 Choose the engine in **Settings → Voice dictation → Dictation engine**. On Linux
-only `whisper.cpp` appears; on Windows you get Win+H, System.Speech, WhisperX,
-and native `whisper.cpp`.
+`whisper.cpp` and `Nemotron Streaming (local)` appear; on Windows you get Win+H,
+System.Speech, WhisperX, whisper.cpp and Nemotron.
 
-WhisperX and whisper.cpp are the only engines that require installation:
-WhisperX needs WSL2, a Python venv with CUDA, and an NVIDIA GPU; whisper.cpp is
-downloaded from Settings itself on Windows or Linux. The cloud engines on the
-roadmap will only require an API key.
+WhisperX, whisper.cpp and Nemotron are the only engines that require
+installation: WhisperX needs WSL2, a Python venv with CUDA, and an NVIDIA GPU;
+whisper.cpp and Nemotron are downloaded from Settings itself. The cloud engines
+on the roadmap will only require an API key.
 
 ## Settings
 
 | Setting | Default | What it does |
 |---|---|---|
 | Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
-| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, or native `whisper.cpp`. On Linux: `whisper.cpp`. |
+| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
@@ -367,6 +377,11 @@ roadmap will only require an API key.
 | ffmpeg | — | Windows/Linux. Shows whether it is installed and offers **Install ffmpeg** (winget on Windows, system password on Linux). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
+| Nemotron model | `Q5_K_M` | `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
+| Nemotron language | Automatic | `auto`, `es`, `en`, `pt`. |
+| Nemotron streaming chunk | 240 ms | 240, 480 or 1120 ms. Smaller is faster; larger can be more accurate. |
+| Download Nemotron | — | Downloads the GGUF model to the plugin's local data folder. |
+| Check Nemotron | — | Checks the local runtime and model. |
 
 ### Read aloud
 
@@ -450,6 +465,9 @@ the plugin never stores that password.
 | ffmpeg is missing or audio conversion fails | Settings → Voice dictation → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
 | whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
 | whisper.cpp is very slow | Use `base-q5_1` or `small-q5_1`; `medium-q5_0` and `large-v3-turbo-q5_0` need more CPU. The first transcription loads the model. |
+| Nemotron says “not installed” | Settings → Voice dictation → **Download engine**, or `/ajustes-voz` → **Instalar Nemotron**. |
+| Nemotron runtime does not load | Reinstall the plugin so the native `transcribe-cpp` package resolves. On Windows install the VC++ 2015–2022 Redistributable. |
+| Nemotron uses CPU instead of the GPU | The Vulkan driver/loader is not available. Update the GPU driver; CPU still works. |
 | Dictation appears as “pasted N lines” or `[Pasted ~N lines]` | This is the TUI's paste summary. Set `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` (Windows: `C:\Users\<user>\.config\opencode\cli.json`). It reloads live. |
 | The RPC returns 400 or Edge voices do not load | The server plugin did not load: Settings → Extensions → Plugins → **Reload**, or restart the service. |
 | WhisperX asks for a Hugging Face token | Run `huggingface-cli login` and accept the terms of the `pyannote` VAD model. |
@@ -546,6 +564,8 @@ src/
 │   └── worker.py            WhisperX on the GPU; JSON protocol over stdin/stdout
 ├── whispercpp/
 │   └── server.ts            Windows/Linux: download, persistent whisper-server, ffmpeg
+├── nemotron/
+│   └── server.ts            Nemotron GGUF download, batch and streaming sessions
 ├── tui.ts                   ./tui entry: commands and platform dispatch
 ├── tui/
 │   ├── i18n.ts              TUI catalog: Spanish, English, Portuguese
@@ -565,6 +585,7 @@ src/
     ├── window.tsx           Pills, commands, and text insertion
     ├── errors.ts            Extracts the real message from RPC errors
     ├── recorder.ts          getUserMedia + MediaRecorder for WhisperX/whisper.cpp
+    ├── stream-recorder.ts   16 kHz PCM capture for Nemotron streaming
     ├── main.ts              Win+H / System.Speech dictation and SAPI voice
     ├── speak.ts             Markdown cleanup, chunking, Edge, and speechSynthesis
     ├── settings.tsx         Settings page
@@ -577,7 +598,8 @@ Guides:
 
 - TUI (Windows, Linux, and WSL): [`docs/tui.md`](docs/tui.md).
 - WhisperX (Windows + WSL): [`docs/whisperx.md`](docs/whisperx.md).
-- whisper.cpp (native Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
+- whisper.cpp (native Windows and Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
+- Nemotron Streaming (local): [`docs/nemotron.md`](docs/nemotron.md).
 
 `npm run typecheck` validates the types, `npm run build` generates the CJS
 bundle, and `npm test` runs the text, Windows TUI, Linux TUI, and smoke tests

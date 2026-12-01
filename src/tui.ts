@@ -45,6 +45,8 @@ type TuiSettings = {
   dictation: string
   micDevice: string
   threads: number
+  nemotronModel: string
+  chunkMs: number
 }
 
 type Active = {
@@ -109,9 +111,19 @@ export default Plugin.define({
       locale: ["auto", "es", "en", "pt"].includes(optionString("locale", "auto"))
         ? optionString("locale", "auto")
         : "auto",
-      dictation: optionString("dictation", "winh") === "whispercpp" ? "whispercpp" : "winh",
+      dictation: ["winh", "whispercpp", "nemotron"].includes(
+        optionString("dictation", process.platform === "win32" ? "winh" : "whispercpp"),
+      )
+        ? optionString("dictation", process.platform === "win32" ? "winh" : "whispercpp")
+        : process.platform === "win32"
+          ? "winh"
+          : "whispercpp",
       micDevice: optionString("micDevice", ""),
       threads: Math.max(0, Math.min(32, Math.round(optionNumber("threads", 0)))),
+      nemotronModel: ["q8_0", "q5_k_m", "q4_k_m"].includes(optionString("nemotronModel", "q5_k_m"))
+        ? optionString("nemotronModel", "q5_k_m")
+        : "q5_k_m",
+      chunkMs: Math.max(80, Math.min(2000, Math.round(optionNumber("chunkMs", 240)))),
     }
 
     const [settings, updateSettings] = context.storage.store<TuiSettings>("settings", { initial })
@@ -219,6 +231,7 @@ export default Plugin.define({
     let recording: LinuxRecording | WindowsRecording | undefined
     let transcribing = false
     let prepared = false
+    let preparedNemotron = false
     let ffmpegCommand = "ffmpeg"
     let pasteHintShown = false
     let status: StatusController | undefined
@@ -382,6 +395,88 @@ export default Plugin.define({
       }
     }
 
+    const ensureNemotron = async (): Promise<boolean> => {
+      if (preparedNemotron) return true
+
+      try {
+        const caps = (await rpc.capabilities({})) as { platform: string; engines: string[] }
+        if (!["linux", "win32"].includes(caps.platform) || !caps.engines.includes("nemotron")) {
+          toast("El servidor de OpenCode no tiene Nemotron disponible.", "error")
+          return false
+        }
+
+        type Status = { installed: boolean; runtime: boolean; model: string; backend: string; error: string }
+        let status = (await rpc.nemotronStatus({ model: settings.nemotronModel })) as Status
+
+        if (!status.installed) {
+          const accepted = await ui.dialog.confirm({
+            title: "Nemotron",
+            message: tr("Falta el modelo Nemotron {model}. ¿Descargarlo ahora?", { model: settings.nemotronModel }),
+            label: { confirm: "Descargar", cancel: "Cancelar" },
+          })
+          if (!accepted) {
+            toast("Dictado cancelado: falta Nemotron. Puedes instalarlo desde Ajustes de Desktop.", "warning")
+            return false
+          }
+
+          toast("Descargando Nemotron…", "info")
+          const install = (await rpc.nemotronInstall({ model: settings.nemotronModel })) as {
+            ok: boolean
+            model: string
+            error: string
+          }
+          if (!install.ok) {
+            toast(tr("No se pudo instalar Nemotron: {error}", { error: install.error }), "error")
+            return false
+          }
+          status = (await rpc.nemotronStatus({ model: settings.nemotronModel })) as Status
+        }
+
+        if (!status.runtime) {
+          toast(tr("Nemotron no está listo: {error}", { error: status.error || "transcribe.cpp" }), "error")
+          return false
+        }
+
+        const ffmpeg = (await rpc.whisperCppStatus({ model: settings.model })) as {
+          ffmpeg: boolean
+          ffmpegPath: string
+        }
+        if (ffmpeg.ffmpegPath) ffmpegCommand = ffmpeg.ffmpegPath
+
+        if (!ffmpeg.ffmpeg) {
+          const accepted = await ui.dialog.confirm({
+            title: "ffmpeg",
+            message: "ffmpeg es necesario para convertir el audio. ¿Instalarlo ahora?",
+            label: { confirm: "Instalar", cancel: "Cancelar" },
+          })
+          if (!accepted) {
+            toast(
+              tr("ffmpeg es necesario. Instálalo con: {command}", {
+                command:
+                  process.platform === "win32"
+                    ? "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements"
+                    : "sudo apt install -y ffmpeg",
+              }),
+              "warning",
+            )
+            return false
+          }
+
+          const install = (await rpc.whisperCppInstallFfmpeg({})) as { ok: boolean; error: string; command: string }
+          if (!install.ok) {
+            toast(tr("No se pudo instalar ffmpeg: {error}", { error: install.error }), "error")
+            return false
+          }
+        }
+
+        preparedNemotron = true
+        return true
+      } catch (error) {
+        toast(tr("No se pudo comprobar Nemotron: {error}", { error: tr(errorMessage(error)) }), "error")
+        return false
+      }
+    }
+
     const stopLocal = async () => {
       const current = recording
       recording = undefined
@@ -393,13 +488,20 @@ export default Plugin.define({
 
       try {
         const captured = await current.stop()
-        const result = (await rpc.whisperCppTranscribe({
-          audio: captured.audio,
-          mime: captured.mime,
-          language: settings.language,
-          model: settings.model,
-          threads: settings.threads,
-        })) as { text: string; language: string }
+        const result = (settings.dictation === "nemotron"
+          ? await rpc.nemotronTranscribe({
+              audio: captured.audio,
+              mime: captured.mime,
+              language: settings.language,
+              model: settings.nemotronModel,
+            })
+          : await rpc.whisperCppTranscribe({
+              audio: captured.audio,
+              mime: captured.mime,
+              language: settings.language,
+              model: settings.model,
+              threads: settings.threads,
+            })) as { text: string; language: string }
 
         const text = result.text.trim()
         if (!text) {
@@ -431,7 +533,7 @@ export default Plugin.define({
       }
     }
 
-    const dictateWhisperCpp = async () => {
+    const dictateLocal = async () => {
       if (recording) {
         await stopLocal()
         return
@@ -450,7 +552,11 @@ export default Plugin.define({
         return
       }
 
-      if (!(await ensureWhisperCpp())) return
+      if (settings.dictation === "nemotron") {
+        if (!(await ensureNemotron())) return
+      } else if (!(await ensureWhisperCpp())) {
+        return
+      }
       const maxSeconds = Math.max(5, Math.min(300, Math.round(settings.maxSeconds)))
 
       try {
@@ -477,8 +583,8 @@ export default Plugin.define({
     }
 
     const dictate = async () => {
-      if (isWin && settings.dictation !== "whispercpp") return dictateWindows()
-      if (isWin || isLinux) return dictateWhisperCpp()
+      if (isWin && settings.dictation === "winh") return dictateWindows()
+      if (isWin || isLinux) return dictateLocal()
       toast("El dictado de la TUI solo está disponible en Windows y Linux.", "warning")
     }
 
@@ -636,25 +742,38 @@ export default Plugin.define({
       while (true) {
         const options: Array<{ title: string; value: string; description?: string }> = []
 
-        if (isWin) {
-          options.push({
-            title: "Motor de dictado",
-            value: "dictation",
-            description: settings.dictation === "whispercpp" ? "whisper.cpp (local)" : "Windows Voice Typing (Win+H)",
-          })
-        }
+        options.push({
+          title: "Motor de dictado",
+          value: "dictation",
+          description:
+            settings.dictation === "nemotron"
+              ? "Nemotron Streaming (local)"
+              : settings.dictation === "whispercpp"
+                ? "whisper.cpp (local)"
+                : "Windows Voice Typing (Win+H)",
+        })
 
-        const localDictation = isLinux || (isWin && settings.dictation === "whispercpp")
+        const localDictation = isWin ? settings.dictation !== "winh" : true
+        const nemotronDictation = isWin || isLinux ? settings.dictation === "nemotron" : false
 
         if (localDictation) {
+          if (nemotronDictation) {
+            options.push(
+              { title: "Modelo Nemotron", value: "nemotronModel", description: settings.nemotronModel },
+              { title: "Chunk de streaming", value: "chunk", description: `${settings.chunkMs} ms` },
+            )
+          } else {
+            options.push(
+              { title: "Modelo", value: "model", description: settings.model },
+              {
+                title: "Hilos",
+                value: "threads",
+                description: settings.threads && settings.threads > 0 ? String(settings.threads) : "Automático",
+              },
+            )
+          }
           options.push(
-            { title: "Modelo", value: "model", description: settings.model },
             { title: "Idioma", value: "language", description: settings.language },
-            {
-              title: "Hilos",
-              value: "threads",
-              description: settings.threads && settings.threads > 0 ? String(settings.threads) : "Automático",
-            },
             { title: "Duración máxima", value: "maxSeconds", description: `${settings.maxSeconds} s` },
             { title: "Inserción", value: "insert", description: settings.insert },
           )
@@ -681,11 +800,18 @@ export default Plugin.define({
         )
 
         if (localDictation) {
-          options.push(
-            { title: "Comprobar whisper.cpp", value: "status", description: "Motor, modelo y ffmpeg" },
-            { title: "Instalar whisper.cpp", value: "install", description: "Descargar el motor/modelo" },
-            { title: "Instalar ffmpeg", value: "ffmpeg", description: "Conversión de audio" },
-          )
+          if (nemotronDictation) {
+            options.push(
+              { title: "Comprobar Nemotron", value: "nemotronStatus", description: "Runtime y modelo" },
+              { title: "Instalar Nemotron", value: "nemotronInstall", description: "Descargar el modelo GGUF" },
+            )
+          } else {
+            options.push(
+              { title: "Comprobar whisper.cpp", value: "status", description: "Motor, modelo y ffmpeg" },
+              { title: "Instalar whisper.cpp", value: "install", description: "Descargar el motor/modelo" },
+            )
+          }
+          options.push({ title: "Instalar ffmpeg", value: "ffmpeg", description: "Conversión de audio" })
         }
 
         options.push(
@@ -705,8 +831,9 @@ export default Plugin.define({
             title: "Motor de dictado",
             current: settings.dictation,
             options: [
-              { title: "Windows Voice Typing (Win+H)", value: "winh" },
+              ...(isWin ? [{ title: "Windows Voice Typing (Win+H)", value: "winh" }] : []),
               { title: "whisper.cpp (local)", value: "whispercpp" },
+              { title: "Nemotron Streaming (local)", value: "nemotron" },
             ],
           })
           if (value) {
@@ -714,6 +841,96 @@ export default Plugin.define({
               draft.dictation = value
             })
             prepared = false
+            preparedNemotron = false
+          }
+          continue
+        }
+
+        if (choice === "nemotronModel") {
+          const value = await ui.dialog.select({
+            title: "Modelo Nemotron",
+            current: settings.nemotronModel,
+            options: [
+              { title: "Q8_0", value: "q8_0", description: "751 MB · máxima precisión" },
+              { title: "Q5_K_M", value: "q5_k_m", description: "560 MB · equilibrado" },
+              { title: "Q4_K_M", value: "q4_k_m", description: "496 MB · más rápido" },
+            ],
+          })
+          if (value) {
+            await updateSettings((draft) => {
+              draft.nemotronModel = value
+            })
+            preparedNemotron = false
+          }
+          continue
+        }
+
+        if (choice === "chunk") {
+          const value = await ui.dialog.select({
+            title: "Chunk de streaming",
+            current: String(settings.chunkMs),
+            options: [
+              { title: "240 ms", value: "240" },
+              { title: "480 ms", value: "480" },
+              { title: "1120 ms", value: "1120" },
+            ],
+          })
+          if (value) {
+            await updateSettings((draft) => {
+              draft.chunkMs = Number(value) || 240
+            })
+          }
+          continue
+        }
+
+        if (choice === "nemotronStatus") {
+          try {
+            const status = (await rpc.nemotronStatus({ model: settings.nemotronModel })) as {
+              installed: boolean
+              model: string
+              runtime: boolean
+              backend: string
+              error: string
+            }
+            await ui.dialog.alert({
+              title: "Nemotron",
+              message: [
+                `Modelo: ${status.model}`,
+                `Instalado: ${status.installed ? "sí" : "no"}`,
+                `Runtime: ${status.runtime ? "sí" : "no"}`,
+                `Backend: ${status.backend || "—"}`,
+                `Error: ${status.error || "—"}`,
+              ].join("\n"),
+            })
+          } catch (error) {
+            toast(tr("No se pudo comprobar Nemotron: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "nemotronInstall") {
+          const accepted = await ui.dialog.confirm({
+            title: "Nemotron",
+            message: tr("¿Descargar el modelo Nemotron {model}?", { model: settings.nemotronModel }),
+            label: { confirm: "Descargar", cancel: "Cancelar" },
+          })
+          if (!accepted) continue
+
+          toast("Descargando Nemotron…", "info")
+          try {
+            const result = (await rpc.nemotronInstall({ model: settings.nemotronModel })) as {
+              ok: boolean
+              model: string
+              error: string
+            }
+            if (result.ok) {
+              preparedNemotron = false
+              toast(tr("Nemotron instalado: {model}", { model: result.model }), "success")
+            } else {
+              toast(tr("No se pudo instalar Nemotron: {error}", { error: result.error }), "error")
+            }
+          } catch (error) {
+            toast(tr("No se pudo instalar Nemotron: {error}", { error: tr(errorMessage(error)) }), "error")
           }
           continue
         }

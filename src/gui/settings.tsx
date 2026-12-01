@@ -37,6 +37,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const enginePrefs = ctx.stores.engine
   const whisperPrefs = ctx.stores.whisper
   const whisperCppPrefs = ctx.stores.whispercpp
+  const nemotronPrefs = ctx.stores.nemotron
   const dictation = ctx.main(Dictation)
   const voiceTyping = ctx.main(VoiceTyping)
 
@@ -46,6 +47,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const [whisperCppBusy, setWhisperCppBusy] = createSignal(false)
   const [whisperCppCheckBusy, setWhisperCppCheckBusy] = createSignal(false)
   const [whisperCppFfmpegBusy, setWhisperCppFfmpegBusy] = createSignal(false)
+  const [nemotronBusy, setNemotronBusy] = createSignal(false)
+  const [nemotronCheckBusy, setNemotronCheckBusy] = createSignal(false)
+  const [nemotronStatus, setNemotronStatus] = createSignal<
+    { installed: boolean; model: string; size: number; runtime: boolean; backend: string; error: string } | undefined
+  >(undefined)
   const [ffmpeg, setFfmpeg] = createSignal<{ available: boolean; version: string } | undefined>(undefined)
   const [platform, setPlatform] = createSignal("")
 
@@ -68,12 +74,28 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     return status
   }
 
+  const readNemotronStatus = async () => {
+    const status = (await ctx.client.rpc(VoiceRpc).nemotronStatus({
+      model: nemotronPrefs.value.model,
+    })) as { installed: boolean; model: string; size: number; runtime: boolean; backend: string; error: string }
+    setNemotronStatus(status)
+    return status
+  }
+
   const ffmpegDescription = () => {
     const status = ffmpeg()
     if (!status) return t("whispercpp.ffmpeg.description")
     return status.available
       ? t("whispercpp.ffmpeg.ready", { version: status.version })
       : t("whispercpp.ffmpeg.missing")
+  }
+
+  const nemotronDescription = () => {
+    const status = nemotronStatus()
+    if (!status) return t("nemotron.runtime.description")
+    if (!status.installed) return t("nemotron.test.missing")
+    if (!status.runtime) return t("nemotron.test.error", { error: status.error || "transcribe.cpp unavailable" })
+    return t("nemotron.test.ready", { model: status.model, backend: status.backend || "auto" })
   }
 
   onMount(() => {
@@ -113,6 +135,9 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         if (caps.platform === "linux" || enginePrefs.value.mode === "whispercpp") {
           void readWhisperCppStatus().catch(() => {})
         }
+        if (enginePrefs.value.mode === "nemotron") {
+          void readNemotronStatus().catch(() => {})
+        }
       })
       .catch(() => loadLocales())
 
@@ -121,7 +146,10 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const engineOptions = () => {
     if (platform() === "linux") {
-      return [{ value: "whispercpp", label: t("engine.whispercpp") }]
+      return [
+        { value: "whispercpp", label: t("engine.whispercpp") },
+        { value: "nemotron", label: t("engine.nemotron") },
+      ]
     }
 
     return [
@@ -129,6 +157,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       { value: "system", label: t("engine.system") },
       { value: "whisper", label: t("engine.whisper") },
       { value: "whispercpp", label: t("engine.whispercpp") },
+      { value: "nemotron", label: t("engine.nemotron") },
     ]
   }
 
@@ -199,6 +228,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       draft.mode = mode
     })
     if (mode === "whispercpp") void readWhisperCppStatus().catch(() => {})
+    if (mode === "nemotron") void readNemotronStatus().catch(() => {})
   }
 
   const patchWhisper = (change: { python?: string; model?: string; language?: string }) => {
@@ -215,6 +245,94 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (change.language !== undefined) draft.language = change.language
       if (change.threads !== undefined) draft.threads = change.threads
     })
+  }
+
+  const patchNemotron = (change: { model?: string; language?: string; chunkMs?: number }) => {
+    nemotronPrefs.update((draft) => {
+      if (change.model !== undefined) draft.model = change.model
+      if (change.language !== undefined) draft.language = change.language
+      if (change.chunkMs !== undefined) draft.chunkMs = change.chunkMs
+    })
+    if (change.model !== undefined) void readNemotronStatus().catch(() => {})
+  }
+
+  const installNemotron = async () => {
+    setNemotronBusy(true)
+    try {
+      const result = (await ctx.client.rpc(VoiceRpc).nemotronInstall({
+        model: nemotronPrefs.value.model,
+      })) as { ok: boolean; model: string; error: string }
+
+      if (result.ok) {
+        ctx.toast.show({
+          variant: "success",
+          title: t("pill.title"),
+          description: t("nemotron.install.ok", { model: result.model }),
+        })
+        await readNemotronStatus().catch(() => {})
+      } else {
+        ctx.toast.show({
+          variant: "error",
+          title: t("pill.title"),
+          description: t("nemotron.install.error", { error: result.error || "?" }),
+          persistent: true,
+        })
+      }
+    } catch (cause) {
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: t("nemotron.install.error", {
+          error: cause instanceof Error ? cause.message : String(cause),
+        }),
+        persistent: true,
+      })
+    } finally {
+      setNemotronBusy(false)
+    }
+  }
+
+  const checkNemotron = async () => {
+    setNemotronCheckBusy(true)
+    try {
+      const status = await readNemotronStatus()
+      if (!status.installed) {
+        ctx.toast.show({
+          variant: "error",
+          title: t("pill.title"),
+          description: t("nemotron.test.missing"),
+        })
+        return
+      }
+      if (!status.runtime) {
+        ctx.toast.show({
+          variant: "error",
+          title: t("pill.title"),
+          description: t("nemotron.test.error", { error: status.error || "transcribe.cpp unavailable" }),
+          persistent: true,
+        })
+        return
+      }
+      ctx.toast.show({
+        variant: "success",
+        title: t("pill.title"),
+        description: t("nemotron.test.ready", {
+          model: status.model,
+          backend: status.backend || "auto",
+        }),
+      })
+    } catch (cause) {
+      ctx.toast.show({
+        variant: "error",
+        title: t("pill.title"),
+        description: t("nemotron.test.error", {
+          error: cause instanceof Error ? cause.message : String(cause),
+        }),
+        persistent: true,
+      })
+    } finally {
+      setNemotronCheckBusy(false)
+    }
   }
 
   const installWhisperCpp = async () => {
@@ -650,6 +768,86 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           >
             <ui.Button busy={whisperCppCheckBusy()} onClick={() => void checkWhisperCpp()}>
               {t("whispercpp.test.run")}
+            </ui.Button>
+          </ui.SettingsRow>
+        </Show>
+
+        <Show when={enginePrefs.value.mode === "nemotron"}>
+          <ui.SettingsRow
+            id="nemotron-model"
+            title={t("nemotron.model")}
+            description={t("nemotron.model.description")}
+          >
+            <ui.Select
+              label={t("nemotron.model")}
+              value={nemotronPrefs.value.model}
+              options={[
+                { value: "q8_0", label: "Q8_0 · 751 MB" },
+                { value: "q5_k_m", label: "Q5_K_M · 560 MB" },
+                { value: "q4_k_m", label: "Q4_K_M · 496 MB" },
+              ]}
+              onChange={(value) => patchNemotron({ model: value })}
+            />
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-language"
+            title={t("nemotron.language")}
+            description={t("nemotron.language.description")}
+          >
+            <ui.Select
+              label={t("nemotron.language")}
+              value={nemotronPrefs.value.language}
+              options={[
+                { value: "auto", label: t("whispercpp.language.auto") },
+                { value: "es", label: "Español" },
+                { value: "en", label: "English" },
+                { value: "pt", label: "Português" },
+              ]}
+              onChange={(value) => patchNemotron({ language: value })}
+            />
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-chunk"
+            title={t("nemotron.chunk")}
+            description={t("nemotron.chunk.description")}
+          >
+            <ui.Select
+              label={t("nemotron.chunk")}
+              value={String(nemotronPrefs.value.chunkMs)}
+              options={[
+                { value: "240", label: "240 ms" },
+                { value: "480", label: "480 ms" },
+                { value: "1120", label: "1120 ms" },
+              ]}
+              onChange={(value) => patchNemotron({ chunkMs: Number(value) || 240 })}
+            />
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-runtime"
+            title={t("nemotron.runtime")}
+            description={nemotronDescription()}
+          />
+
+          <ui.SettingsRow
+            id="nemotron-install"
+            title={t("nemotron.install")}
+            description={t("nemotron.install.description")}
+          >
+            <ui.Button busy={nemotronBusy()} onClick={() => void installNemotron()}>
+              {t("nemotron.install.run")}
+            </ui.Button>
+          </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-test"
+            title={t("nemotron.test")}
+            description={t("nemotron.test.description")}
+          >
+            <ui.Button busy={nemotronCheckBusy()} onClick={() => void checkNemotron()}>
+              {t("nemotron.test.run")}
             </ui.Button>
           </ui.SettingsRow>
         </Show>

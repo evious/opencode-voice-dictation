@@ -190,6 +190,7 @@ function host(options = {}) {
     edgeCalls: [],
     whisperCalls: [],
     whisperCppCalls: [],
+    nemotronCalls: [],
     whisperCppInstallCalls: [],
     whisperCppInstallFfmpegCalls: [],
     capabilityCalls: 0,
@@ -266,10 +267,28 @@ function host(options = {}) {
       return (
         options.capabilities ?? {
           platform: "win32",
-          engines: ["windows", "system", "whisper", "whispercpp"],
+          engines: ["windows", "system", "whisper", "whispercpp", "nemotron"],
         }
       )
     },
+    nemotronStatus: async () =>
+      options.nemotronStatus ?? {
+        installed: true,
+        model: options.nemotronModel ?? "q5_k_m",
+        size: 560 * 1024 * 1024,
+        runtime: true,
+        backend: "CPU",
+        error: "",
+      },
+    nemotronInstall: async (input) => ({ ok: true, model: input.model, error: "" }),
+    nemotronTranscribe: async (input) => {
+      state.nemotronCalls.push(input)
+      return options.nemotronResult ?? { text: "texto nemotron", language: "es" }
+    },
+    nemotronStart: async () => ({ id: "nemotron-stream" }),
+    nemotronFeed: async () => ({ committed: "", tentative: "", isFinal: false }),
+    nemotronStop: async () => ({ text: "" }),
+    nemotronCancel: async () => ({ ok: true }),
     whisperCppInstall: async (input) => {
       state.whisperCppInstallCalls.push(input)
       return options.whisperCppInstall ?? { ok: true, model: input.model, error: "" }
@@ -379,6 +398,16 @@ function host(options = {}) {
           model: options.whisperCppModel ?? "base-q5_1",
           language: options.whisperCppLanguage ?? "auto",
           threads: options.whisperCppThreads ?? 0,
+        },
+        ready: () => true,
+        update: () => {},
+        set: () => {},
+      },
+      nemotron: {
+        value: {
+          model: options.nemotronModel ?? "q5_k_m",
+          language: options.nemotronLanguage ?? "auto",
+          chunkMs: options.nemotronChunkMs ?? 240,
         },
         ready: () => true,
         update: () => {},

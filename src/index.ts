@@ -1,5 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { listEdgeVoices, synthesizeEdge } from "./edge.js"
+import { NemotronEngine } from "./nemotron/server.js"
 import { VoiceRpc } from "./rpc.js"
 import { WhisperEngine } from "./whisper/server.js"
 import { installWhisperCpp, WhisperCppEngine, installFfmpeg } from "./whispercpp/server.js"
@@ -7,15 +8,16 @@ import { installWhisperCpp, WhisperCppEngine, installFfmpeg } from "./whispercpp
 /**
  * Server part of the plugin.
  *
- * It registers the Edge TTS, WhisperX and whisper.cpp RPCs. Running them here
- * (instead of in the Electron main process) lets their dependencies resolve
- * from the plugin's own node_modules.
+ * It registers the Edge TTS, WhisperX, whisper.cpp and Nemotron RPCs. Running
+ * them here (instead of in the Electron main process) lets their dependencies
+ * resolve from the plugin's own node_modules.
  */
 export default Plugin.define({
   id: "voice-dictation",
   async setup(ctx) {
     const whisper = new WhisperEngine()
     const whisperCpp = new WhisperCppEngine()
+    const nemotron = new NemotronEngine()
     const uiLocaleKey = "ui-locale"
     const uiLocales = new Set(["auto", "es", "en", "pt"])
 
@@ -33,13 +35,28 @@ export default Plugin.define({
     await ctx.rpc.register(VoiceRpc, {
       uiSettings: async () => ({ locale: await readUiLocale() }),
       setUiLocale: async (input) => writeUiLocale((input as { locale: string }).locale),
+      nemotronStatus: async (input) => nemotron.status((input as { model: string }).model),
+      nemotronInstall: async (input) => nemotron.install((input as { model: string }).model),
+      nemotronTranscribe: async (input) =>
+        nemotron.transcribe(
+          input as { audio: string; mime: string; language: string; model: string },
+        ),
+      nemotronStart: async (input) =>
+        ({ id: await nemotron.start(input as { language: string; model: string }) }),
+      nemotronFeed: async (input) =>
+        nemotron.feed((input as { id: string; pcm: string }).id, (input as { id: string; pcm: string }).pcm),
+      nemotronStop: async (input) => nemotron.stop((input as { id: string }).id),
+      nemotronCancel: async (input) => {
+        nemotron.cancel((input as { id: string }).id)
+        return { ok: true }
+      },
       capabilities: async () => ({
         platform: process.platform,
         engines:
           process.platform === "linux"
-            ? ["whispercpp"]
+            ? ["whispercpp", "nemotron"]
             : process.platform === "win32"
-              ? ["windows", "system", "whisper", "whispercpp"]
+              ? ["windows", "system", "whisper", "whispercpp", "nemotron"]
               : [],
       }),
       edgeVoices: async () => listEdgeVoices(),
@@ -90,6 +107,7 @@ export default Plugin.define({
     return () => {
       whisper.stop()
       whisperCpp.stop()
+      nemotron.dispose()
     }
   },
 })
