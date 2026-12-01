@@ -7,6 +7,7 @@ import { speakSapi } from "./sapi-speech.js"
 import { playMp3Base64 as playMp3Windows } from "./tui/player.js"
 import { insertIntoPrompt } from "./tui/insert.js"
 import { startLinuxRecording, type LinuxRecording } from "./tui/linux/dictation.js"
+import { listWindowsMicrophones, startWindowsRecording, type WindowsRecording } from "./tui/windows/dictation.js"
 import { playMp3Base64 as playMp3Linux, speakLinux } from "./tui/linux/playback.js"
 import { createStatusController, type StatusController } from "./tui/status.js"
 import { tuiTranslate } from "./tui/i18n.js"
@@ -41,6 +42,8 @@ type TuiSettings = {
   rate: number
   skipCode: boolean
   locale: string
+  dictation: string
+  micDevice: string
 }
 
 type Active = {
@@ -105,6 +108,8 @@ export default Plugin.define({
       locale: ["auto", "es", "en", "pt"].includes(optionString("locale", "auto"))
         ? optionString("locale", "auto")
         : "auto",
+      dictation: optionString("dictation", "winh") === "whispercpp" ? "whispercpp" : "winh",
+      micDevice: optionString("micDevice", ""),
     }
 
     const [settings, updateSettings] = context.storage.store<TuiSettings>("settings", { initial })
@@ -209,9 +214,10 @@ export default Plugin.define({
     let busy = false
     let paused = false
     let active: Active | undefined
-    let recording: LinuxRecording | undefined
+    let recording: LinuxRecording | WindowsRecording | undefined
     let transcribing = false
     let prepared = false
+    let ffmpegCommand = "ffmpeg"
     let pasteHintShown = false
     let status: StatusController | undefined
 
@@ -291,12 +297,13 @@ export default Plugin.define({
 
       try {
         const caps = (await rpc.capabilities({})) as { platform: string; engines: string[] }
-        if (caps.platform !== "linux" || !caps.engines.includes("whispercpp")) {
-          toast("El servidor de OpenCode no es Linux; whisper.cpp no está disponible en él.", "error")
+        if (!["linux", "win32"].includes(caps.platform) || !caps.engines.includes("whispercpp")) {
+          toast("El servidor de OpenCode no es Windows/Linux; whisper.cpp no está disponible en él.", "error")
           return false
         }
 
         let status = (await rpc.whisperCppStatus({ model })) as Status
+        if (status.ffmpegPath) ffmpegCommand = status.ffmpegPath
         if (status.error) {
           toast(tr("whisper.cpp no está listo: {error}", { error: status.error }), "error")
           return false
@@ -322,6 +329,7 @@ export default Plugin.define({
           }
 
           status = (await rpc.whisperCppStatus({ model })) as Status
+          if (status.ffmpegPath) ffmpegCommand = status.ffmpegPath
         }
 
         if (!status.ffmpeg) {
@@ -332,7 +340,15 @@ export default Plugin.define({
           })
 
           if (!accepted) {
-            toast("ffmpeg es necesario. Instálalo con: sudo apt install -y ffmpeg", "warning")
+            toast(
+              tr("ffmpeg es necesario. Instálalo con: {command}", {
+                command:
+                  process.platform === "win32"
+                    ? "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements"
+                    : "sudo apt install -y ffmpeg",
+              }),
+              "warning",
+            )
             return false
           }
 
@@ -348,6 +364,7 @@ export default Plugin.define({
           }
 
           status = (await rpc.whisperCppStatus({ model })) as Status
+          if (status.ffmpegPath) ffmpegCommand = status.ffmpegPath
         }
 
         if (!status.installed || !status.ffmpeg) {
@@ -363,7 +380,7 @@ export default Plugin.define({
       }
     }
 
-    const stopLinux = async () => {
+    const stopLocal = async () => {
       const current = recording
       recording = undefined
       if (!current) return
@@ -411,9 +428,9 @@ export default Plugin.define({
       }
     }
 
-    const dictateLinux = async () => {
+    const dictateWhisperCpp = async () => {
       if (recording) {
-        await stopLinux()
+        await stopLocal()
         return
       }
 
@@ -434,7 +451,9 @@ export default Plugin.define({
       const maxSeconds = Math.max(5, Math.min(300, Math.round(settings.maxSeconds)))
 
       try {
-        recording = await startLinuxRecording({ maxSeconds })
+        recording = isWin
+          ? await startWindowsRecording({ maxSeconds, device: settings.micDevice, ffmpeg: ffmpegCommand })
+          : await startLinuxRecording({ maxSeconds })
         status?.setMode("recording")
         toast(tr("Grabando… Pulsa /dictado otra vez para parar (máx. {seconds}s).", { seconds: maxSeconds }), "info")
       } catch (error) {
@@ -455,8 +474,8 @@ export default Plugin.define({
     }
 
     const dictate = async () => {
-      if (isWin) return dictateWindows()
-      if (isLinux) return dictateLinux()
+      if (isWin && settings.dictation !== "whispercpp") return dictateWindows()
+      if (isWin || isLinux) return dictateWhisperCpp()
       toast("El dictado de la TUI solo está disponible en Windows y Linux.", "warning")
     }
 
@@ -614,13 +633,30 @@ export default Plugin.define({
       while (true) {
         const options: Array<{ title: string; value: string; description?: string }> = []
 
-        if (isLinux) {
+        if (isWin) {
+          options.push({
+            title: "Motor de dictado",
+            value: "dictation",
+            description: settings.dictation === "whispercpp" ? "whisper.cpp (local)" : "Windows Voice Typing (Win+H)",
+          })
+        }
+
+        const localDictation = isLinux || (isWin && settings.dictation === "whispercpp")
+
+        if (localDictation) {
           options.push(
             { title: "Modelo", value: "model", description: settings.model },
             { title: "Idioma", value: "language", description: settings.language },
             { title: "Duración máxima", value: "maxSeconds", description: `${settings.maxSeconds} s` },
             { title: "Inserción", value: "insert", description: settings.insert },
           )
+          if (isWin) {
+            options.push({
+              title: "Micrófono",
+              value: "mic",
+              description: settings.micDevice || "Automático",
+            })
+          }
         }
 
         options.push(
@@ -636,7 +672,7 @@ export default Plugin.define({
           { title: "Ver texto completo al dictar", value: "paste", description: "Cómo mostrar todas las líneas" },
         )
 
-        if (isLinux) {
+        if (localDictation) {
           options.push(
             { title: "Comprobar whisper.cpp", value: "status", description: "Motor, modelo y ffmpeg" },
             { title: "Instalar whisper.cpp", value: "install", description: "Descargar el motor/modelo" },
@@ -655,6 +691,58 @@ export default Plugin.define({
         })
 
         if (!choice || choice === "done") return
+
+        if (choice === "dictation") {
+          const value = await ui.dialog.select({
+            title: "Motor de dictado",
+            current: settings.dictation,
+            options: [
+              { title: "Windows Voice Typing (Win+H)", value: "winh" },
+              { title: "whisper.cpp (local)", value: "whispercpp" },
+            ],
+          })
+          if (value) {
+            await updateSettings((draft) => {
+              draft.dictation = value
+            })
+            prepared = false
+          }
+          continue
+        }
+
+        if (choice === "mic") {
+          let devices: string[] = []
+          try {
+            const status = (await rpc.whisperCppStatus({ model: settings.model })) as { ffmpegPath?: string }
+            if (status.ffmpegPath) ffmpegCommand = status.ffmpegPath
+          } catch {}
+          try {
+            devices = await listWindowsMicrophones(ffmpegCommand)
+          } catch (error) {
+            toast(tr("No se pudo listar los micrófonos: {error}", { error: tr(errorMessage(error)) }), "error")
+            continue
+          }
+
+          if (devices.length === 0) {
+            toast("No se encontró ningún micrófono.", "warning")
+            continue
+          }
+
+          const value = await ui.dialog.select({
+            title: "Micrófono",
+            current: settings.micDevice,
+            options: [
+              { title: "Automático", value: "" },
+              ...devices.map((device) => ({ title: device, value: device })),
+            ],
+          })
+          if (value !== undefined) {
+            await updateSettings((draft) => {
+              draft.micDevice = value
+            })
+          }
+          continue
+        }
 
         if (choice === "model") {
           const value = await ui.dialog.select({

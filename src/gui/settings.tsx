@@ -110,7 +110,9 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           patchEngine(caps.engines[0] ?? "windows")
         }
         if (caps.platform !== "linux") loadLocales()
-        else void readWhisperCppStatus().catch(() => {})
+        if (caps.platform === "linux" || enginePrefs.value.mode === "whispercpp") {
+          void readWhisperCppStatus().catch(() => {})
+        }
       })
       .catch(() => loadLocales())
 
@@ -126,6 +128,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       { value: "windows", label: t("engine.windows") },
       { value: "system", label: t("engine.system") },
       { value: "whisper", label: t("engine.whisper") },
+      { value: "whispercpp", label: t("engine.whispercpp") },
     ]
   }
 
@@ -195,6 +198,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     enginePrefs.update((draft) => {
       draft.mode = mode
     })
+    if (mode === "whispercpp") void readWhisperCppStatus().catch(() => {})
   }
 
   const patchWhisper = (change: { python?: string; model?: string; language?: string }) => {

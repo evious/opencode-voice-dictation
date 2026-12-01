@@ -266,7 +266,7 @@ function host(options = {}) {
       return (
         options.capabilities ?? {
           platform: "win32",
-          engines: ["windows", "system", "whisper"],
+          engines: ["windows", "system", "whisper", "whispercpp"],
         }
       )
     },

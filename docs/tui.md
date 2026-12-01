@@ -1,13 +1,14 @@
 # TUI: dictation and read-aloud in the terminal
 
-Guide to the plugin's TUI part (`./tui`). It works on Windows and Linux; on
-Windows it delegates dictation to Win+H, and on Linux it uses whisper.cpp.
+Guide to the plugin's TUI part (`./tui`). It works on Windows and Linux. On
+Windows dictation can use Win+H or native whisper.cpp; on Linux it uses
+whisper.cpp.
 
 ## Commands
 
 | Command | Shortcut | Action |
 |---|---|---|
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: opens Win+H. Linux: starts/stops recording and transcribes. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H or whisper.cpp. Linux: starts/stops recording and transcribes. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu. |
@@ -36,14 +37,16 @@ The labels follow the interface language; with the Spanish interface they are
 
 The buttons call the same actions as `/dictado`, `/leer`, and `/pausar`. Clicks
 depend on the terminal sending mouse events; if it does not, use the commands or
-shortcuts. On Windows, `Dictate` opens Win+H and pause works with Edge (SAPI has
-no real pause).
+shortcuts. On Windows, `Dictate` uses Win+H or whisper.cpp depending on the
+dictation engine; pause works with Edge (SAPI has no real pause).
 
 ## TUI settings
 
 `/ajustes-voz` opens a menu with the options the TUI uses:
 
 - **Interface language** (`es`, `en`, `pt`), shared with Desktop
+- **Dictation engine** (Windows only: `winh` or `whispercpp`)
+- **Microphone** (Windows whisper.cpp only)
 - **Model** (`base-q5_1` / `small-q5_1`)
 - **Language** (`auto`, `es`, `en`, `pt`)
 - **Maximum duration** (30/60/120/300 s)
@@ -56,8 +59,12 @@ no real pause).
 - **Install** whisper.cpp or ffmpeg
 - **Reset** to the `opencode.jsonc` values
 
-On Windows only the applicable options are shown (interface language, engine,
-voice, rate, and skip code); dictation remains Win+H.
+On Windows, choosing `whisper.cpp` shows the model, language, duration,
+insertion, microphone, and engine installation options. With Win+H those local
+options are hidden.
+
+The Edge voice list follows the interface language and selects a matching voice
+automatically.
 
 Values are saved in the TUI's durable storage. The first time they come from
 `opencode.jsonc`; after that the menu selection wins. “Reset” applies the
@@ -105,15 +112,18 @@ After the first multi-line dictation, the plugin shows a reminder.
 ### Windows
 
 - OpenCode TUI on Windows.
-- Win+H available (Windows 11).
+- Win+H available (Windows 11) for the default dictation mode.
+- Optional `whisper.cpp`: download it from `/ajustes-voz` or Desktop Settings.
+  It requires `ffmpeg`; the TUI offers to install it with `winget`.
+- A microphone the app can access.
 - For read-aloud, Edge (online) or System.Speech (SAPI).
 - `/pausar` and `/pausa` work with Edge; SAPI has no real pause.
 
 ### Linux
 
-- OpenCode TUI and the **OpenCode server on Linux**. The whisper.cpp engine is
-  Linux-only; if the TUI connects to a Windows server, `/dictado` cannot use
-  whisper.cpp.
+- OpenCode TUI and the **OpenCode server on Linux**. whisper.cpp runs natively on
+  Linux and Windows; if the TUI connects to a server without it, `/dictado`
+  cannot use the local engine.
 - `ffmpeg` required:
   ```bash
   sudo apt install -y ffmpeg
@@ -131,7 +141,27 @@ After the first multi-line dictation, the plugin shows a reminder.
     sudo apt install -y speech-dispatcher espeak-ng
     ```
 
-## How Linux dictation works
+## How local dictation works
+
+### Windows with whisper.cpp
+
+1. Select `whisper.cpp (local)` in **Motor de dictado**.
+2. `/dictado` checks `whisperCppStatus`: engine, model, and `ffmpeg`.
+   - If something is missing, it offers to download/install it.
+3. It lists DirectShow microphones with `ffmpeg` and uses the one selected in
+   **Micrófono**, or the first available one.
+4. It records mono 16 kHz WAV with `ffmpeg -f dshow`, limited by `maxSeconds`.
+5. A second press of `/dictado` stops recording and calls
+   `whisperCppTranscribe`.
+6. The text is inserted into the prompt:
+   - It first tries `client.tui.appendPrompt`.
+   - Otherwise it copies to the Windows clipboard and tries `Ctrl+Shift+V` with
+     `SendKeys`; if that fails, the text stays copied.
+
+With **Windows Voice Typing (Win+H)**, `/dictado` only opens Win+H and Windows
+writes directly into the focused prompt.
+
+### Linux
 
 1. `/dictado` checks `whisperCppStatus`: engine, model, and `ffmpeg`.
    - If something is missing, it offers to download/install it with a dialog.
@@ -150,7 +180,7 @@ After the first multi-line dictation, the plugin shows a reminder.
 
 Keep the terminal focused during recording and insertion.
 
-## How Linux read-aloud works
+## How local read-aloud works
 
 1. It finds the last assistant message with text.
 2. It cleans Markdown with `cleanForSpeech` and splits it into chunks.
@@ -178,7 +208,9 @@ them with `/ajustes-voz`:
       "voice": "es-ES-XimenaNeural",
       "rate": 1,
       "skipCode": true,
-      "locale": "auto"
+      "locale": "auto",
+      "dictation": "winh",
+      "micDevice": ""
     }
   }
 ]
@@ -195,6 +227,8 @@ them with `/ajustes-voz`:
 | `rate` | 1 | Read-aloud rate. |
 | `skipCode` | true | Skips code blocks when reading. |
 | `locale` | `auto` | Interface language when set to Automatic (`auto`, `es`, `en`, `pt`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
+| `dictation` | `winh` | Windows only. `winh` or `whispercpp`. |
+| `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
 
 ## WSL
 
@@ -229,21 +263,23 @@ to test transcription.
 
 | Symptom | Cause / solution |
 |---|---|
-| “Could not open the microphone” | Install `ffmpeg`/`alsa-utils` and check the input device. In WSL, check `pactl`. |
+| “Could not open the microphone” | Install `ffmpeg`/`alsa-utils` and check the input device. In WSL, check `pactl`. On Windows, check Privacy → Microphone and the DirectShow device. |
 | “No speech was recognized” | Silent or too-short microphone input; move closer to the microphone and try again. |
-| It does not insert the text | X11: install `xdotool` and `xclip`. Wayland: `wtype` and `wl-clipboard`. WSL: check the Windows clipboard. |
+| It does not insert the text | X11: install `xdotool` and `xclip`. Wayland: `wtype` and `wl-clipboard`. Windows/WSL: check the clipboard and paste with `Ctrl+Shift+V`. |
 | The text is copied but not pasted | Paste with `Ctrl+Shift+V` (or `Ctrl+V`, depending on the terminal). Use `insert: "clipboard"` to skip automatic pasting. |
-| `/dictado` says the server is not Linux | The TUI is connected to a Windows server; whisper.cpp is only available on Linux. |
+| `/dictado` says whisper.cpp is not available | The TUI is connected to a server that is not Windows/Linux. |
 | “whisper.cpp is not ready” | Download the engine/model from the TUI or from Desktop Settings. |
-| ffmpeg is missing | The TUI offers to install it; manually: `sudo apt install -y ffmpeg`. |
+| ffmpeg is missing on Windows | The TUI offers `winget install --id Gyan.FFmpeg`. Restart OpenCode if it was just installed. |
+| ffmpeg is missing on Linux | The TUI offers to install it; manually: `sudo apt install -y ffmpeg`. |
+| No microphone appears on Windows | Check that ffmpeg is installed, the microphone is enabled, and the app has permission in Windows Settings → Privacy → Microphone. |
 | `/leer` has no sound | Check `ffplay`/`mpv` and the output device. In WSL, check WSLg. |
 | The fallback voice fails | Install `speech-dispatcher` or `espeak-ng`. |
 | `/pausar` says it cannot pause | The player does not expose pause (for example, the Windows WinRT player). |
 
 ## Privacy
 
-- On Linux the audio is recorded locally and sent to the OpenCode server; if the
-  server is local, it never leaves the computer.
+- On Windows and Linux the audio is recorded locally and sent to the OpenCode
+  server; if the server is local, it never leaves the computer.
 - Edge sends the text to Microsoft to synthesize the voice. Use
   `"engine": "system"` to avoid it.
 - The clipboard is used to insert the text when there is no prompt API; it may

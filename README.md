@@ -7,15 +7,17 @@ and the TUI:
   writing into the prompt with its neural engine. You can also use the offline
   `System.Speech` engine from Settings.
 - **Read aloud**: press “Read” and the last response is spoken.
-- **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it uses
-  Win+H; on Linux it records and transcribes with whisper.cpp. Also
-  `<leader>d`, `<leader>v`, and `<leader>p`.
+- **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
+  use Win+H or whisper.cpp; on Linux it records and transcribes with whisper.cpp.
+  Also `<leader>d`, `<leader>v`, and `<leader>p`.
 - **Accurate dictation**: by default it delegates to Windows Voice Typing
   (Win+H).
 - **Offline mode**: `System.Speech` remains available as an alternative with no
   internet connection and without relying on Windows dictation.
 - **Native Linux**: on Ubuntu, `whisper.cpp` transcribes on the CPU without WSL
   or Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
+- **Native Windows whisper.cpp**: download and run `whisper.cpp` on the CPU from
+  Settings, without WSL or Python.
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
@@ -55,7 +57,7 @@ last response without leaving the terminal:
 
 | Command | Shortcut | Action |
 | --- | --- | --- |
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: opens Win+H. Linux: records and transcribes with whisper.cpp. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H or whisper.cpp. Linux: records and transcribes with whisper.cpp. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu: model, language, insertion, voice, rate, etc. |
@@ -75,14 +77,13 @@ The button labels follow the interface language selected in Settings. With the
 Spanish interface they are `🎤 Dictar │ 🔊 Leer │ ⏸ Pausar`.
 
 **Windows**: read-aloud uses Edge and falls back to System.Speech (SAPI) if it
-fails. `/pausar` works with Edge; SAPI has no real pause. Dictation delegates to
-Win+H.
+fails. `/pausar` works with Edge; SAPI has no real pause. Dictation can use Win+H
+or native `whisper.cpp`, selected in `/ajustes-voz`.
 
 **Linux**: the TUI records with `ffmpeg` (PulseAudio/ALSA) or `arecord`,
 transcribes with whisper.cpp over RPC, and inserts the text into the prompt.
 Read-aloud uses Edge and `ffplay`/`mpv`; if Edge fails, it uses `spd-say` or
-`espeak-ng`. The OpenCode server must run on Linux for whisper.cpp to be
-available.
+`espeak-ng`. The OpenCode server must run on Linux for these Linux paths.
 
 Linux requirements:
 
@@ -115,7 +116,9 @@ Options in `opencode.jsonc`:
       "maxSeconds": 60,
       "insert": "auto",
       "engine": "edge",
-      "locale": "auto"
+      "locale": "auto",
+      "dictation": "winh",
+      "micDevice": ""
     }
   }
 ]
@@ -128,6 +131,9 @@ Options in `opencode.jsonc`:
 - `voice`, `rate`, `skipCode`: same as in the GUI.
 - `locale`: initial interface language (`auto`, `es`, `en`, `pt`). The value
   chosen in `/ajustes-voz` or in Desktop is shared and takes precedence.
+- `dictation`: Windows only. `winh` or `whispercpp`.
+- `micDevice`: Windows only. DirectShow microphone name; empty selects the first
+  available device.
 
 You can also change these options without editing JSON from `/ajustes-voz`. The
 menu saves to the TUI's durable store; `opencode.jsonc` only seeds the values
@@ -204,6 +210,8 @@ On Linux the flow is different: the window records with `getUserMedia` +
   Settings → Time & language → Language & region → (language) → Options →
   Speech recognition. The display language pack alone is not enough.
 - A default microphone configured.
+- Optional native `whisper.cpp`: download the engine and model from Settings.
+  It requires `ffmpeg`; the plugin can install it with `winget`.
 
 **Linux (Ubuntu)**
 
@@ -298,26 +306,26 @@ not end with a space, a separating space is added (configurable).
 | Windows Voice Typing (Win+H) | Windows 11, internet | Default on Windows |
 | System.Speech | Windows, offline | Available |
 | Local WhisperX (WSL) | WSL2 + Python + CUDA + NVIDIA | Advanced · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md) |
-| Native `whisper.cpp` | Linux, CPU, one-time download | Default on Linux · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
+| Native `whisper.cpp` | Windows/Linux, CPU, one-time download | Default on Linux; optional on Windows · [guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md) |
 | Google Cloud Speech-to-Text | API key, internet | Roadmap |
 | OpenAI (`gpt-4o-transcribe`) | API key, internet | Roadmap |
 | Deepgram / AssemblyAI | API key, internet | Roadmap |
 
 Choose the engine in **Settings → Voice dictation → Dictation engine**. On Linux
-only `whisper.cpp` appears; on Windows you get Win+H, System.Speech, and
-WhisperX.
+only `whisper.cpp` appears; on Windows you get Win+H, System.Speech, WhisperX,
+and native `whisper.cpp`.
 
 WhisperX and whisper.cpp are the only engines that require installation:
 WhisperX needs WSL2, a Python venv with CUDA, and an NVIDIA GPU; whisper.cpp is
-downloaded from Settings itself. The cloud engines on the roadmap will only
-require an API key.
+downloaded from Settings itself on Windows or Linux. The cloud engines on the
+roadmap will only require an API key.
 
 ## Settings
 
 | Setting | Default | What it does |
 |---|---|---|
 | Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
-| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, or `Local WhisperX (WSL)`. On Linux: `whisper.cpp`. |
+| Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, or native `whisper.cpp`. On Linux: `whisper.cpp`. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
 | Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
@@ -328,11 +336,11 @@ require an API key.
 | Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |
 | Language (WhisperX) | Automatic | WhisperX only. Auto-detect or `es`, `en`, `pt`. |
 | Check WhisperX | — | Starts the worker and validates the GPU/model. |
-| Model (whisper.cpp) | `base-q5_1` | Linux only. `base-q5_1` (57 MB) or `small-q5_1` (180 MB, more accurate). |
-| Language (whisper.cpp) | Automatic | Linux only. Auto-detect or `es`, `en`, `pt`. |
-| ffmpeg | — | Linux only. Shows whether it is installed and offers **Install ffmpeg** with the system password dialog. |
-| Download engine | — | Linux only. Downloads the official binary and the model to `~/.local/share/opencode-voice-dictation`. |
-| Check whisper.cpp | — | Linux only. Shows whether the server and model are installed. |
+| Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB) or `small-q5_1` (180 MB, more accurate). |
+| Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or `es`, `en`, `pt`. |
+| ffmpeg | — | Windows/Linux. Shows whether it is installed and offers **Install ffmpeg** (winget on Windows, system password on Linux). |
+| Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
+| Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
 
 ### Read aloud
 
@@ -397,7 +405,7 @@ the plugin never stores that password.
 |---|---|
 | The Windows bar does not appear when I press “Dictate” | Open Settings → Voice dictation → **Test Win+H**. If it still does not appear, check Settings → Accessibility → Voice typing, and make sure Kaspersky is not blocking the synthetic shortcut. |
 | Win+H opens but does not type into the prompt | Click the text box before dictating; the plugin focuses the composer, but another window may have stolen focus. |
-| I want dictation without Win+H | Change **Dictation engine** to `System.Speech (offline)`. |
+| I want dictation without Win+H | Change **Dictation engine** to `System.Speech (offline)` or native `whisper.cpp`. |
 | “The speech recognition language es-ES is not installed” | Affects `System.Speech` only. Install the **speech recognition** language pack, not just the display pack. |
 | “Windows has no speech recognizer installed” | Same case: there is no speech language installed. |
 | “No microphone is available” | Check Settings → System → Sound → Input and the default microphone. |
@@ -409,6 +417,9 @@ the plugin never stores that password.
 | “Open a conversation to read its last message” | On Home or in a new chat with no messages there is no response to read. |
 | WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md>. |
 | whisper.cpp says “not installed” | Go to Settings → Voice dictation → **Download engine**. It requires internet the first time. |
+| whisper.cpp fails to download on Windows | Check internet access to GitHub and Hugging Face. The download is `whisper-bin-x64.zip` plus the model. |
+| Windows warns about `whisper-server.exe` | SmartScreen or antivirus may flag the downloaded binary. Allow it only if you trust the official `ggml-org/whisper.cpp` release. |
+| ffmpeg is missing on Windows | Press **Install ffmpeg** in whisper.cpp settings. It uses `winget install --id Gyan.FFmpeg`. If `winget` is unavailable, install it manually or restart OpenCode after installing. |
 | ffmpeg is missing or audio conversion fails | Settings → Voice dictation → whisper.cpp → **Install ffmpeg**, or run `sudo apt install -y ffmpeg`. The engine cannot transcribe without ffmpeg. |
 | whisper.cpp fails to start | Check that `ffmpeg` is on `PATH` (`ffmpeg -version`) and that the binary is compatible with your `glibc` (Ubuntu 22.04+). |
 | whisper.cpp is very slow | Use `base-q5_1` on modest laptops; `small-q5_1` needs more CPU and memory. The first transcription loads the model. |
@@ -432,8 +443,9 @@ most important ones.
 - **whisper.cpp** uses the CPU. On a very modest laptop `base-q5_1` runs in real
   time or slightly slower; `small-q5_1` improves accuracy at the cost of CPU and
   memory. There is no GPU support yet.
-- The official `whisper.cpp` binary is for Ubuntu (recent glibc). On older
-  distros or unusual architectures you would have to compile it by hand.
+- The official `whisper.cpp` binary is for Ubuntu (recent glibc) and Windows x64.
+  On older Linux distros or unusual architectures you would have to compile it
+  by hand. Windows ARM64 runs the x64 build through emulation.
 - The first use downloads ~10 MB of binary and 57–180 MB of model. After that it
   works without internet.
 - Win+H mode sends the shortcut with `keybd_event`. Kaspersky or Windows UIPI
@@ -502,16 +514,18 @@ src/
 │   ├── server.ts            Persistent worker, WSL/Node spawn, timeouts
 │   └── worker.py            WhisperX on the GPU; JSON protocol over stdin/stdout
 ├── whispercpp/
-│   └── server.ts            Linux: download, persistent whisper-server, ffmpeg
+│   └── server.ts            Windows/Linux: download, persistent whisper-server, ffmpeg
 ├── tui.ts                   ./tui entry: commands and platform dispatch
 ├── tui/
 │   ├── i18n.ts              TUI catalog: Spanish, English, Portuguese
 │   ├── player.ts            WinRT playback (Windows)
-│   ├── insert.ts            Insertion: appendPrompt/xdotool/clipboard/WSL
+│   ├── insert.ts            Insertion: appendPrompt/clipboard/xdotool/SendKeys
 │   ├── status.tsx           Dictate/Read/Pause buttons above the composer
-│   └── linux/
-│       ├── dictation.ts     ffmpeg/arecord recording and WAV
-│       └── playback.ts      ffplay/mpv and spd-say/espeak fallback
+│   ├── linux/
+│   │   ├── dictation.ts     ffmpeg/arecord recording and WAV
+│   │   └── playback.ts      ffplay/mpv and spd-say/espeak fallback
+│   └── windows/
+│       └── dictation.ts     ffmpeg/DirectShow recording and microphone list
 ├── gui.tsx                  ./gui-experimental entry
 └── gui/
     ├── definition.ts        os, stores, i18n es/en/pt

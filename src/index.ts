@@ -39,7 +39,7 @@ export default Plugin.define({
           process.platform === "linux"
             ? ["whispercpp"]
             : process.platform === "win32"
-              ? ["windows", "system", "whisper"]
+              ? ["windows", "system", "whisper", "whispercpp"]
               : [],
       }),
       edgeVoices: async () => listEdgeVoices(),

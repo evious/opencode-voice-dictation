@@ -37,6 +37,9 @@ const state = {
   statusDisposed: false,
   statusLocale: undefined,
   uiLocaleWrites: [],
+  windowsRecordStarts: [],
+  microphones: ["Micrófono de prueba"],
+  insertResult: { ok: true, method: "append", message: "" },
   voices: [
     { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
     { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
@@ -58,6 +61,9 @@ function reset() {
   state.statusDisposed = false
   state.statusLocale = undefined
   state.uiLocaleWrites = []
+  state.windowsRecordStarts = []
+  state.microphones = ["Micrófono de prueba"]
+  state.insertResult = { ok: true, method: "append", message: "" }
   state.voices = [
     { id: "es-ES-XimenaNeural", label: "es-ES · Ximena", locale: "es-ES" },
     { id: "es-MX-DaliaNeural", label: "es-MX · Dalia", locale: "es-MX" },
@@ -115,7 +121,7 @@ const mocks = {
     },
   },
   "./tui/insert.js": {
-    insertIntoPrompt: async () => ({ ok: false, method: "none", message: "" }),
+    insertIntoPrompt: async () => state.insertResult,
   },
   "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
@@ -135,6 +141,20 @@ const mocks = {
   "./tui/linux/dictation.js": {
     async startLinuxRecording() {
       throw new Error("Linux recorder is not used on win32")
+    },
+  },
+  "./tui/windows/dictation.js": {
+    async listWindowsMicrophones() {
+      return state.microphones
+    },
+    async startWindowsRecording(options) {
+      state.windowsRecordStarts.push(options)
+      return {
+        async stop() {
+          return { audio: "YXVkaW8=", mime: "audio/wav" }
+        },
+        cancel() {},
+      }
     },
   },
   "./tui/linux/playback.js": {
@@ -179,6 +199,19 @@ function makeContext(options = {}) {
         return "YXVkaW8="
       },
       edgeVoices: async () => state.voices,
+      capabilities: async () => ({ platform: "win32", engines: ["windows", "system", "whisper", "whispercpp"] }),
+      whisperCppStatus: async () => ({
+        installed: true,
+        ready: false,
+        model: "base-q5_1",
+        error: "",
+        ffmpeg: true,
+        ffmpegVersion: "ffmpeg version test",
+        ffmpegPath: "ffmpeg",
+      }),
+      whisperCppInstall: async () => ({ ok: true, model: "base-q5_1", error: "" }),
+      whisperCppInstallFfmpeg: async () => ({ ok: true, error: "", command: "" }),
+      whisperCppTranscribe: async () => ({ text: "hola windows", language: "es" }),
       uiSettings: async () => ({ locale: "auto" }),
       setUiLocale: async (input) => {
         state.uiLocaleWrites.push(input.locale)
@@ -277,6 +310,43 @@ async function run() {
     await command(h.layers, "dictate").run()
     if (state.dictateCalls !== 1) throw new Error(`calls ${state.dictateCalls}`)
     if (h.toasts.at(-1)?.variant !== "info") throw new Error("missing info toast")
+    cleanup()
+  })
+
+  await test("Windows whisper.cpp records, transcribes and inserts", async () => {
+    const h = makeContext({ dictation: "whispercpp" })
+    const cleanup = definition.setup(h.context)
+    const dictate = command(h.layers, "dictate")
+
+    await dictate.run()
+    if (state.windowsRecordStarts.length !== 1) throw new Error("recording did not start")
+    if (state.dictateCalls !== 0) throw new Error("Win+H was used")
+
+    await dictate.run()
+    await tick(20)
+
+    if (state.windowsRecordStarts[0].maxSeconds !== 60) {
+      throw new Error(`maxSeconds ${state.windowsRecordStarts[0].maxSeconds}`)
+    }
+    if (!h.toasts.some((toast) => toast.message.includes("Dictado insertado"))) {
+      throw new Error(`toasts ${JSON.stringify(h.toasts)}`)
+    }
+    cleanup()
+  })
+
+  await test("Windows settings switch dictation engine and microphone", async () => {
+    const h = makeContext({ dictation: "whispercpp" })
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["mic", "Micrófono de prueba", "dictation", "winh", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.storageSettings.micDevice !== "Micrófono de prueba") {
+      throw new Error(`mic ${state.storageSettings.micDevice}`)
+    }
+    if (state.storageSettings.dictation !== "winh") {
+      throw new Error(`dictation ${state.storageSettings.dictation}`)
+    }
     cleanup()
   })
 

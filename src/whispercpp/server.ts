@@ -1,6 +1,16 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { accessSync, chmodSync, constants, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { connect } from "node:net"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
@@ -8,7 +18,9 @@ import { join } from "node:path"
 const RELEASE = "v1.9.2"
 const X64_TARBALL = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}/whisper-bin-ubuntu-x64.tar.gz`
 const ARM64_TARBALL = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}/whisper-bin-ubuntu-arm64.tar.gz`
+const WINDOWS_X64_ZIP = `https://github.com/ggml-org/whisper.cpp/releases/download/${RELEASE}/whisper-bin-x64.zip`
 const MODEL_BASE = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main"
+const WINGET_FFMPEG = "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements"
 
 const MODELS = {
   "base-q5_1": "ggml-base-q5_1.bin",
@@ -51,16 +63,31 @@ interface RunResult {
   stderr: string
 }
 
+function dataRoot(): string {
+  if (process.platform === "win32") {
+    return process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local")
+  }
+
+  return join(homedir(), ".local", "share")
+}
+
 function rootDir(): string {
-  return join(homedir(), ".local", "share", "opencode-voice-dictation", "whisper.cpp")
+  return join(dataRoot(), "opencode-voice-dictation", "whisper.cpp")
 }
 
 function packageDir(): string {
+  if (process.platform === "win32") return join(rootDir(), "windows-x64")
   return join(rootDir(), process.arch === "arm64" ? "whisper-bin-ubuntu-arm64" : "whisper-bin-ubuntu-x64")
 }
 
 function binaryPath(): string {
+  if (process.platform === "win32") return join(packageDir(), "Release", "whisper-server.exe")
   return join(packageDir(), "whisper-server")
+}
+
+function serverCwd(): string {
+  if (process.platform === "win32") return join(packageDir(), "Release")
+  return packageDir()
 }
 
 function modelFile(model: string): ModelKey {
@@ -80,6 +107,17 @@ async function download(url: string, destination: string): Promise<void> {
 
   mkdirSync(rootDir(), { recursive: true })
   writeFileSync(destination, Buffer.from(await response.arrayBuffer()))
+}
+
+async function extractZip(file: string, destination: string): Promise<void> {
+  mkdirSync(destination, { recursive: true })
+  const quote = (value: string) => value.replace(/'/g, "''")
+  await run("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    `Expand-Archive -LiteralPath '${quote(file)}' -DestinationPath '${quote(destination)}' -Force`,
+  ])
 }
 
 function run(command: string, args: string[]): Promise<string> {
@@ -142,9 +180,61 @@ function commandExists(command: string): boolean {
   })
 }
 
+/** Finds ffmpeg inside the WinGet package cache, which may not be on PATH yet. */
+function findWingetFfmpeg(): string | undefined {
+  const base = join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Microsoft", "WinGet", "Packages")
+  if (!existsSync(base)) return undefined
+
+  let packages: string[]
+  try {
+    packages = readdirSync(base)
+  } catch {
+    return undefined
+  }
+
+  const findFile = (directory: string, name: string, depth: number): string | undefined => {
+    if (depth < 0) return undefined
+
+    let entries
+    try {
+      entries = readdirSync(directory, { withFileTypes: true })
+    } catch {
+      return undefined
+    }
+
+    for (const entry of entries) {
+      const path = join(directory, entry.name)
+      if (entry.isFile() && entry.name.toLowerCase() === name) return path
+      if (entry.isDirectory()) {
+        const found = findFile(path, name, depth - 1)
+        if (found) return found
+      }
+    }
+
+    return undefined
+  }
+
+  for (const name of packages) {
+    if (!/^Gyan\.FFmpeg/i.test(name)) continue
+    const found = findFile(join(base, name), "ffmpeg.exe", 6)
+    if (found) return found
+  }
+
+  return undefined
+}
+
 /** Checks that ffmpeg can run. ffmpeg converts the browser WebM to 16 kHz WAV. */
 export async function detectFfmpeg(): Promise<FfmpegStatus> {
-  const result = await runCapture("ffmpeg", ["-version"])
+  let command = "ffmpeg"
+  let result = await runCapture(command, ["-version"])
+
+  if (result.code !== 0 && process.platform === "win32") {
+    const found = findWingetFfmpeg()
+    if (found) {
+      command = found
+      result = await runCapture(command, ["-version"])
+    }
+  }
 
   if (result.code === 0) {
     const version =
@@ -153,7 +243,7 @@ export async function detectFfmpeg(): Promise<FfmpegStatus> {
         .map((line) => line.trim())
         .find((line) => line.startsWith("ffmpeg version")) ?? "ffmpeg"
 
-    return { available: true, version, path: "ffmpeg", error: "" }
+    return { available: true, version, path: command, error: "" }
   }
 
   return {
@@ -174,8 +264,45 @@ export async function detectFfmpeg(): Promise<FfmpegStatus> {
 export async function installFfmpeg(): Promise<InstallFfmpegResult> {
   const manual = "sudo apt update && sudo apt install -y ffmpeg"
 
+  if (process.platform === "win32") {
+    const current = await detectFfmpeg()
+    if (current.available) return { ok: true, error: "", command: "" }
+
+    const winget = await runCapture("winget", ["--version"])
+    if (winget.code !== 0) {
+      return { ok: false, error: "winget is not available", command: WINGET_FFMPEG }
+    }
+
+    const result = await runCapture("winget", [
+      "install",
+      "--id",
+      "Gyan.FFmpeg",
+      "-e",
+      "--accept-source-agreements",
+      "--accept-package-agreements",
+      "--disable-interactivity",
+    ])
+
+    if (result.code !== 0) {
+      return {
+        ok: false,
+        error: result.stderr.trim() || result.stdout.trim() || "winget failed to install ffmpeg",
+        command: WINGET_FFMPEG,
+      }
+    }
+
+    const after = await detectFfmpeg()
+    if (after.available) return { ok: true, error: "", command: "" }
+
+    return {
+      ok: false,
+      error: "ffmpeg was installed but is not available yet. Restart OpenCode and try again.",
+      command: WINGET_FFMPEG,
+    }
+  }
+
   if (process.platform !== "linux") {
-    return { ok: false, error: "Automatic ffmpeg installation is only available on Linux", command: manual }
+    return { ok: false, error: "Automatic ffmpeg installation is only available on Windows and Linux", command: manual }
   }
 
   const current = await detectFfmpeg()
@@ -236,19 +363,26 @@ export async function installFfmpeg(): Promise<InstallFfmpegResult> {
 }
 
 export async function installWhisperCpp(model: string): Promise<{ ok: boolean; model: string; error: string }> {
-  if (process.platform !== "linux") {
-    return { ok: false, model: modelFile(model), error: "Whisper.cpp native is only implemented for Linux" }
+  if (process.platform !== "linux" && process.platform !== "win32") {
+    return { ok: false, model: modelFile(model), error: "Whisper.cpp native is only implemented for Windows and Linux" }
   }
 
   try {
     mkdirSync(rootDir(), { recursive: true })
 
     if (!existsSync(binaryPath())) {
-      const tarball = join(rootDir(), "whisper-bin.tar.gz")
-      await download(process.arch === "arm64" ? ARM64_TARBALL : X64_TARBALL, tarball)
-      await run("tar", ["-xzf", tarball, "-C", rootDir()])
-      rmSync(tarball, { force: true })
-      chmodSync(binaryPath(), 0o755)
+      if (process.platform === "win32") {
+        const zip = join(rootDir(), "whisper-bin.zip")
+        await download(WINDOWS_X64_ZIP, zip)
+        await extractZip(zip, packageDir())
+        rmSync(zip, { force: true })
+      } else {
+        const tarball = join(rootDir(), "whisper-bin.tar.gz")
+        await download(process.arch === "arm64" ? ARM64_TARBALL : X64_TARBALL, tarball)
+        await run("tar", ["-xzf", tarball, "-C", rootDir()])
+        rmSync(tarball, { force: true })
+        chmodSync(binaryPath(), 0o755)
+      }
     }
 
     const file = modelFile(model)
@@ -325,11 +459,14 @@ export class WhisperCppEngine {
       binaryPath(),
       ["-m", modelPath(file), "-l", lang, "-t", "4", "--host", "127.0.0.1", "--port", String(port)],
       {
-        cwd: packageDir(),
-        env: {
-          ...process.env,
-          LD_LIBRARY_PATH: [packageDir(), process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
-        },
+        cwd: serverCwd(),
+        env:
+          process.platform === "linux"
+            ? {
+                ...process.env,
+                LD_LIBRARY_PATH: [packageDir(), process.env.LD_LIBRARY_PATH].filter(Boolean).join(":"),
+              }
+            : process.env,
         windowsHide: true,
         stdio: ["ignore", "ignore", "pipe"],
       },
@@ -376,8 +513,9 @@ export class WhisperCppEngine {
     const ffmpeg = await detectFfmpeg()
 
     if (!ffmpeg.available) {
+      const install = process.platform === "win32" ? WINGET_FFMPEG : "sudo apt install -y ffmpeg"
       throw new Error(
-        `FFMPEG_MISSING: ffmpeg is required to convert the audio. Install it with: sudo apt install -y ffmpeg (${ffmpeg.error})`,
+        `FFMPEG_MISSING: ffmpeg is required to convert the audio. Install it with: ${install} (${ffmpeg.error})`,
       )
     }
 
@@ -394,7 +532,7 @@ export class WhisperCppEngine {
 
     try {
       try {
-        await run("ffmpeg", [
+        await run(ffmpeg.path, [
           "-y",
           "-loglevel",
           "error",
@@ -455,7 +593,11 @@ export class WhisperCppEngine {
       this.state = undefined
       child.kill()
       if (child.pid) {
-        spawn("pkill", ["-P", String(child.pid)], { windowsHide: true, stdio: "ignore" })
+        if (process.platform === "win32") {
+          spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" })
+        } else {
+          spawn("pkill", ["-P", String(child.pid)], { windowsHide: true, stdio: "ignore" })
+        }
       }
     }
     this.starting = undefined

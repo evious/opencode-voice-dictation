@@ -32,8 +32,8 @@ const en: Record<string, string> = {
   "No se pudo leer la respuesta: {error}": "Could not read the response: {error}",
   "No se pudo comprobar whisper.cpp: {error}": "Could not check whisper.cpp: {error}",
   "whisper.cpp no está listo: {error}": "whisper.cpp is not ready: {error}",
-  "El servidor de OpenCode no es Linux; whisper.cpp no está disponible en él.":
-    "The OpenCode server is not Linux; whisper.cpp is not available there.",
+  "El servidor de OpenCode no es Windows/Linux; whisper.cpp no está disponible en él.":
+    "The OpenCode server is not Windows/Linux; whisper.cpp is not available there.",
   "Falta el motor o el modelo {model}. ¿Descargarlo ahora?":
     "The engine or model {model} is missing. Download it now?",
   "Dictado cancelado: falta whisper.cpp. Puedes instalarlo desde Ajustes de Desktop.":
@@ -42,10 +42,15 @@ const en: Record<string, string> = {
   "No se pudo instalar whisper.cpp: {error}": "Could not install whisper.cpp: {error}",
   "ffmpeg es necesario para convertir el audio. ¿Instalarlo ahora?":
     "ffmpeg is required to convert the audio. Install it now?",
-  "ffmpeg es necesario. Instálalo con: sudo apt install -y ffmpeg":
-    "ffmpeg is required. Install it with: sudo apt install -y ffmpeg",
+  "ffmpeg es necesario. Instálalo con: {command}": "ffmpeg is required. Install it with: {command}",
   "No se pudo instalar ffmpeg: {error}": "Could not install ffmpeg: {error}",
   "whisper.cpp o ffmpeg siguen sin estar listos.": "whisper.cpp or ffmpeg are still not ready.",
+  "Motor de dictado": "Dictation engine",
+  "Micrófono": "Microphone",
+  "Windows Voice Typing (Win+H)": "Windows Voice Typing (Win+H)",
+  "whisper.cpp (local)": "whisper.cpp (local)",
+  "No se pudo listar los micrófonos: {error}": "Could not list microphones: {error}",
+  "No se encontró ningún micrófono.": "No microphone was found.",
   "Si la TUI muestra «pegó N líneas», pon \"prompt.paste\": \"full\" en {path} para ver el texto completo.":
     "If the TUI shows “pasted N lines”, set \"prompt.paste\": \"full\" in {path} to see the full text.",
   "Descargar": "Download",
@@ -189,8 +194,8 @@ const pt: Record<string, string> = {
   "No se pudo leer la respuesta: {error}": "Não foi possível ler a resposta: {error}",
   "No se pudo comprobar whisper.cpp: {error}": "Não foi possível verificar o whisper.cpp: {error}",
   "whisper.cpp no está listo: {error}": "O whisper.cpp não está pronto: {error}",
-  "El servidor de OpenCode no es Linux; whisper.cpp no está disponible en él.":
-    "O servidor do OpenCode não é Linux; o whisper.cpp não está disponível nele.",
+  "El servidor de OpenCode no es Windows/Linux; whisper.cpp no está disponible en él.":
+    "O servidor do OpenCode não é Windows/Linux; o whisper.cpp não está disponível nele.",
   "Falta el motor o el modelo {model}. ¿Descargarlo ahora?":
     "Falta o motor ou o modelo {model}. Baixar agora?",
   "Dictado cancelado: falta whisper.cpp. Puedes instalarlo desde Ajustes de Desktop.":
@@ -199,10 +204,15 @@ const pt: Record<string, string> = {
   "No se pudo instalar whisper.cpp: {error}": "Não foi possível instalar o whisper.cpp: {error}",
   "ffmpeg es necesario para convertir el audio. ¿Instalarlo ahora?":
     "O ffmpeg é necessário para converter o áudio. Instalar agora?",
-  "ffmpeg es necesario. Instálalo con: sudo apt install -y ffmpeg":
-    "O ffmpeg é necessário. Instale com: sudo apt install -y ffmpeg",
+  "ffmpeg es necesario. Instálalo con: {command}": "O ffmpeg é necessário. Instale com: {command}",
   "No se pudo instalar ffmpeg: {error}": "Não foi possível instalar o ffmpeg: {error}",
   "whisper.cpp o ffmpeg siguen sin estar listos.": "O whisper.cpp ou o ffmpeg ainda não estão prontos.",
+  "Motor de dictado": "Motor de ditado",
+  "Micrófono": "Microfone",
+  "Windows Voice Typing (Win+H)": "Windows Voice Typing (Win+H)",
+  "whisper.cpp (local)": "whisper.cpp (local)",
+  "No se pudo listar los micrófonos: {error}": "Não foi possível listar os microfones: {error}",
+  "No se encontró ningún micrófono.": "Nenhum microfone foi encontrado.",
   "Si la TUI muestra «pegó N líneas», pon \"prompt.paste\": \"full\" en {path} para ver el texto completo.":
     "Se a TUI mostrar “colou N linhas”, defina \"prompt.paste\": \"full\" em {path} para ver o texto completo.",
   "Descargar": "Baixar",

@@ -6,7 +6,7 @@ read-aloud engine.
 
 > This engine is **advanced**. If you do not have WSL, Python, and an NVIDIA GPU,
 > use `Windows Voice Typing (Win+H)` or a cloud engine. Native `whisper.cpp`
-> integration (without WSL) is already available for Linux; see
+> integration (without WSL) is available for Windows and Linux; see
 > [the whisper.cpp guide](whispercpp.md).
 
 ## Requirements
@@ -165,7 +165,7 @@ The goal is to add more dictation engines behind the same interface:
 | Windows Voice Typing (Win+H) | Available | Zero setup, online |
 | System.Speech | Available | Offline, older quality |
 | Local WhisperX (WSL) | Available | Advanced, NVIDIA + WSL |
-| Native `whisper.cpp` | Available | Linux, no WSL or Python; see [the guide](whispercpp.md) |
+| Native `whisper.cpp` | Available | Windows/Linux, no WSL or Python; see [the guide](whispercpp.md) |
 | Google Cloud Speech-to-Text | Planned | API key, online |
 | OpenAI (`gpt-4o-transcribe` / `whisper-1`) | Planned | API key, online |
 | Deepgram / AssemblyAI | Planned | API key, online |

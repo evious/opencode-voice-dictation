@@ -162,6 +162,14 @@ const mocks = {
       },
     }),
   },
+  "./tui/windows/dictation.js": {
+    async listWindowsMicrophones() {
+      return []
+    },
+    async startWindowsRecording() {
+      throw new Error("Windows recorder is not used on linux")
+    },
+  },
   "./tui/linux/dictation.js": {
     async startLinuxRecording(options) {
       state.recordStarts.push(options)

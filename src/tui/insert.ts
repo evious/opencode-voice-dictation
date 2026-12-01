@@ -21,14 +21,21 @@ interface RunResult {
 
 function commandExists(command: string): boolean {
   const path = process.env.PATH ?? ""
+  const delimiter = process.platform === "win32" ? ";" : ":"
+  const extensions =
+    process.platform === "win32" && !/\.[a-z0-9]+$/i.test(command)
+      ? [".exe", ".cmd", ".bat", ".com", ""]
+      : [""]
 
-  return path.split(":").some((directory) => {
-    try {
-      accessSync(join(directory || ".", command), constants.X_OK)
-      return true
-    } catch {
-      return false
-    }
+  return path.split(delimiter).some((directory) => {
+    return extensions.some((extension) => {
+      try {
+        accessSync(join(directory || ".", `${command}${extension}`), process.platform === "win32" ? constants.F_OK : constants.X_OK)
+        return true
+      } catch {
+        return false
+      }
+    })
   })
 }
 
@@ -187,8 +194,8 @@ function none(message: string): InsertResult {
  * Inserts dictated text into the TUI prompt.
  *
  * V2 does not expose a documented prompt-append API, so it first tries the V1
- * compatible `client.tui.appendPrompt` when present. On Linux it falls back to
- * typing/pasting into the focused terminal: xdotool/X11, wtype/Wayland, or the
+ * compatible `client.tui.appendPrompt` when present. On Windows it falls back to
+ * the clipboard and SendKeys; on Linux to xdotool/X11, wtype/Wayland, or the
  * Windows clipboard when running inside WSL.
  */
 export async function insertIntoPrompt(
@@ -214,8 +221,30 @@ export async function insertIntoPrompt(
 
   if (mode === "append") return none("El prompt de la TUI no admite insertar texto directamente.")
 
+  if (process.platform === "win32") {
+    const ps = powershell()
+    if (!ps) return none("No encontré powershell.exe para copiar al portapapeles de Windows.")
+
+    if (!(await copyWsl(ps, text))) {
+      return none("No pude copiar el texto al portapapeles de Windows.")
+    }
+
+    if (mode === "clipboard") {
+      return { ok: true, method: "clipboard", message: "Texto copiado. Pégalo con Ctrl+Shift+V." }
+    }
+
+    if (await pasteWsl(ps)) {
+      return {
+        ok: true,
+        method: "clipboard",
+        message: "Si no aparece en el prompt, pégalo con Ctrl+Shift+V.",
+      }
+    }
+    return { ok: true, method: "clipboard", message: "Texto copiado. Pégalo con Ctrl+Shift+V." }
+  }
+
   if (process.platform !== "linux") {
-    return none("La inserción automática solo está implementada en Linux y WSL.")
+    return none("La inserción automática solo está implementada en Windows, Linux y WSL.")
   }
 
   if (isWsl()) {
