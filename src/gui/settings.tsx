@@ -4,6 +4,7 @@ import { Dictation, VoiceTyping } from "./contract"
 import type { definition } from "./definition"
 import type { Speaker } from "./speak"
 import { errorMessage } from "./errors"
+import { createTranslator } from "./i18n"
 import { VoiceRpc } from "../rpc"
 
 const FALLBACK_LOCALES = [
@@ -28,6 +29,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const ctx = usePlugin<typeof definition>()
   const ui = ctx.ui
   const prefs = ctx.stores.prefs
+  const t = createTranslator(ctx, () => prefs.value.uiLocale)
   const speechPrefs = ctx.stores.speech
   const ttsPrefs = ctx.stores.tts
   const enginePrefs = ctx.stores.engine
@@ -66,14 +68,25 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const ffmpegDescription = () => {
     const status = ffmpeg()
-    if (!status) return ctx.t("whispercpp.ffmpeg.description")
+    if (!status) return t("whispercpp.ffmpeg.description")
     return status.available
-      ? ctx.t("whispercpp.ffmpeg.ready", { version: status.version })
-      : ctx.t("whispercpp.ffmpeg.missing")
+      ? t("whispercpp.ffmpeg.ready", { version: status.version })
+      : t("whispercpp.ffmpeg.missing")
   }
 
   onMount(() => {
     props.speaker.setConfig({ engine: ttsPrefs.value.engine, voice: ttsPrefs.value.voice })
+
+    void ctx.client
+      .rpc(VoiceRpc)
+      .uiSettings({})
+      .then((value) => {
+        const { locale } = value as { locale: string }
+        if (["auto", "es", "en", "pt"].includes(locale) && locale !== prefs.value.uiLocale) {
+          patch({ uiLocale: locale })
+        }
+      })
+      .catch(() => {})
 
     const loadLocales = () => {
       void dictation
@@ -103,13 +116,13 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const engineOptions = () => {
     if (platform() === "linux") {
-      return [{ value: "whispercpp", label: ctx.t("engine.whispercpp") }]
+      return [{ value: "whispercpp", label: t("engine.whispercpp") }]
     }
 
     return [
-      { value: "windows", label: ctx.t("engine.windows") },
-      { value: "system", label: ctx.t("engine.system") },
-      { value: "whisper", label: ctx.t("engine.whisper") },
+      { value: "windows", label: t("engine.windows") },
+      { value: "system", label: t("engine.system") },
+      { value: "whisper", label: t("engine.whisper") },
     ]
   }
 
@@ -123,7 +136,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const voiceOptions = () => {
     const list = props.speaker.voices().map((voice) => ({ value: voice.id, label: voice.label }))
     if (ttsPrefs.value.engine === "edge") return list
-    return [{ value: "", label: ctx.t("speech.voice.auto") }, ...list]
+    return [{ value: "", label: t("speech.voice.auto") }, ...list]
   }
 
   const voiceValue = () =>
@@ -140,13 +153,28 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     patchSpeech({ voiceURI: value })
   }
 
-  const patch = (change: { locale?: string; minConfidence?: number; trailingSpace?: boolean; autoFocus?: boolean }) => {
+  const patch = (change: { uiLocale?: string; locale?: string; minConfidence?: number; trailingSpace?: boolean; autoFocus?: boolean }) => {
     prefs.update((draft) => {
+      if (change.uiLocale !== undefined) draft.uiLocale = change.uiLocale
       if (change.locale !== undefined) draft.locale = change.locale
       if (change.minConfidence !== undefined) draft.minConfidence = change.minConfidence
       if (change.trailingSpace !== undefined) draft.trailingSpace = change.trailingSpace
       if (change.autoFocus !== undefined) draft.autoFocus = change.autoFocus
     })
+  }
+
+  const setUiLocale = (value: string) => {
+    patch({ uiLocale: value })
+    void ctx.client
+      .rpc(VoiceRpc)
+      .setUiLocale({ locale: value })
+      .catch(() => {
+        ctx.toast.show({
+          variant: "error",
+          title: t("pill.title"),
+          description: t("settings.uiLocale.error"),
+        })
+      })
   }
 
   const patchSpeech = (change: { voiceURI?: string; rate?: number; skipCode?: boolean }) => {
@@ -188,23 +216,23 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (result.ok) {
         ctx.toast.show({
           variant: "success",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.install.ok", { model: result.model }),
+          title: t("pill.title"),
+          description: t("whispercpp.install.ok", { model: result.model }),
         })
         await readWhisperCppStatus().catch(() => {})
       } else {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.install.error", { error: result.error || "?" }),
+          title: t("pill.title"),
+          description: t("whispercpp.install.error", { error: result.error || "?" }),
           persistent: true,
         })
       }
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: ctx.t("whispercpp.install.error", {
+        title: t("pill.title"),
+        description: t("whispercpp.install.error", {
           error: errorMessage(cause, "?"),
         }),
         persistent: true,
@@ -222,35 +250,35 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (status.error) {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.test.error", { error: status.error }),
+          title: t("pill.title"),
+          description: t("whispercpp.test.error", { error: status.error }),
           persistent: true,
         })
       } else if (!status.installed) {
         ctx.toast.show({
           variant: "default",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.test.missing"),
+          title: t("pill.title"),
+          description: t("whispercpp.test.missing"),
         })
       } else if (!status.ffmpeg) {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.ffmpeg.missing"),
+          title: t("pill.title"),
+          description: t("whispercpp.ffmpeg.missing"),
           persistent: true,
         })
       } else {
         ctx.toast.show({
           variant: "success",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.test.ready", { model: status.model }),
+          title: t("pill.title"),
+          description: t("whispercpp.test.ready", { model: status.model }),
         })
       }
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: ctx.t("whispercpp.test.error", {
+        title: t("pill.title"),
+        description: t("whispercpp.test.error", {
           error: errorMessage(cause, "?"),
         }),
       })
@@ -271,27 +299,27 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (result.ok) {
         ctx.toast.show({
           variant: "success",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.ffmpeg.install.ok"),
+          title: t("pill.title"),
+          description: t("whispercpp.ffmpeg.install.ok"),
         })
         await readWhisperCppStatus().catch(() => {})
       } else {
         const manual = result.command
-          ? ` ${ctx.t("whispercpp.ffmpeg.install.manual", { command: result.command })}`
+          ? ` ${t("whispercpp.ffmpeg.install.manual", { command: result.command })}`
           : ""
 
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whispercpp.ffmpeg.install.error", { error: result.error || "?" }) + manual,
+          title: t("pill.title"),
+          description: t("whispercpp.ffmpeg.install.error", { error: result.error || "?" }) + manual,
           persistent: true,
         })
       }
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: ctx.t("whispercpp.ffmpeg.install.error", {
+        title: t("pill.title"),
+        description: t("whispercpp.ffmpeg.install.error", {
           error: errorMessage(cause, "?"),
         }),
         persistent: true,
@@ -312,21 +340,21 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (status.ready) {
         ctx.toast.show({
           variant: "success",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whisper.test.ready", { model: status.model, device: status.device }),
+          title: t("pill.title"),
+          description: t("whisper.test.ready", { model: status.model, device: status.device }),
         })
       } else {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
-          description: ctx.t("whisper.test.error", { error: status.error || "?" }),
+          title: t("pill.title"),
+          description: t("whisper.test.error", { error: status.error || "?" }),
         })
       }
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: ctx.t("whisper.test.error", {
+        title: t("pill.title"),
+        description: t("whisper.test.error", {
           error: cause instanceof Error ? cause.message : String(cause),
         }),
       })
@@ -348,14 +376,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       await voiceTyping.toggle()
       ctx.toast.show({
         variant: "default",
-        title: ctx.t("settings.winh"),
-        description: ctx.t("settings.winh.sent"),
+        title: t("settings.winh"),
+        description: t("settings.winh.sent"),
       })
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: cause instanceof Error ? cause.message : ctx.t("error.winh"),
+        title: t("pill.title"),
+        description: cause instanceof Error ? cause.message : t("error.winh"),
       })
     }
   }
@@ -366,8 +394,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("read.title"),
-        description: cause instanceof Error ? cause.message : ctx.t("read.error"),
+        title: t("read.title"),
+        description: cause instanceof Error ? cause.message : t("read.error"),
       })
     }
   }
@@ -380,8 +408,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (result.locales.length === 0) {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("error.title"),
-          description: ctx.t("settings.test.failed", { reason: ctx.t("common.reason.no-recognizers") }),
+          title: t("error.title"),
+          description: t("settings.test.failed", { reason: t("common.reason.no-recognizers") }),
           persistent: true,
         })
         return
@@ -390,8 +418,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       if (!result.microphone) {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("error.title"),
-          description: ctx.t("settings.test.failed", { reason: ctx.t("common.reason.no-microphone") }),
+          title: t("error.title"),
+          description: t("settings.test.failed", { reason: t("common.reason.no-microphone") }),
           persistent: true,
         })
         return
@@ -401,13 +429,13 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
       ctx.toast.show({
         variant: "success",
-        title: ctx.t("error.title"),
-        description: ctx.t("settings.test.success", { locale: result.selected || result.locales[0] || prefs.value.locale }),
+        title: t("error.title"),
+        description: t("settings.test.success", { locale: result.selected || result.locales[0] || prefs.value.locale }),
       })
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("error.title"),
+        title: t("error.title"),
         description: cause instanceof Error ? cause.message : String(cause),
       })
     } finally {
@@ -416,15 +444,33 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   }
 
   return (
-    <ui.SettingsLayout title={ctx.t("settings.title")} description={ctx.t("settings.description")}>
-      <ui.SettingsSection title={ctx.t("settings.section")}>
+    <ui.SettingsLayout title={t("settings.title")} description={t("settings.description")}>
+      <ui.SettingsSection title={t("settings.section")}>
         <ui.SettingsRow
-          id="engine"
-          title={ctx.t("settings.engine")}
-          description={ctx.t("settings.engine.description")}
+          id="ui-locale"
+          title={t("settings.uiLocale")}
+          description={t("settings.uiLocale.description")}
         >
           <ui.Select
-            label={ctx.t("settings.engine")}
+            label={t("settings.uiLocale")}
+            value={prefs.value.uiLocale}
+            options={[
+              { value: "auto", label: t("settings.uiLocale.auto") },
+              { value: "es", label: "Español" },
+              { value: "en", label: "English" },
+              { value: "pt", label: "Português" },
+            ]}
+            onChange={(value) => setUiLocale(value)}
+          />
+        </ui.SettingsRow>
+
+        <ui.SettingsRow
+          id="engine"
+          title={t("settings.engine")}
+          description={t("settings.engine.description")}
+        >
+          <ui.Select
+            label={t("settings.engine")}
             value={enginePrefs.value.mode}
             options={engineOptions()}
             onChange={(value) => patchEngine(value)}
@@ -434,21 +480,21 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         <Show when={enginePrefs.value.mode === "windows"}>
           <ui.SettingsRow
             id="winh"
-            title={ctx.t("settings.winh")}
-            description={ctx.t("settings.winh.description")}
+            title={t("settings.winh")}
+            description={t("settings.winh.description")}
           >
-            <ui.Button onClick={() => void testWinH()}>{ctx.t("settings.winh.run")}</ui.Button>
+            <ui.Button onClick={() => void testWinH()}>{t("settings.winh.run")}</ui.Button>
           </ui.SettingsRow>
         </Show>
 
         <Show when={enginePrefs.value.mode === "whisper"}>
           <ui.SettingsRow
             id="whisper-python"
-            title={ctx.t("whisper.python")}
-            description={ctx.t("whisper.python.description")}
+            title={t("whisper.python")}
+            description={t("whisper.python.description")}
           >
             <ui.TextInput
-              label={ctx.t("whisper.python")}
+              label={t("whisper.python")}
               value={whisperPrefs.value.python}
               onInput={(value) => patchWhisper({ python: value })}
             />
@@ -456,11 +502,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="whisper-model"
-            title={ctx.t("whisper.model")}
-            description={ctx.t("whisper.model.description")}
+            title={t("whisper.model")}
+            description={t("whisper.model.description")}
           >
             <ui.Select
-              label={ctx.t("whisper.model")}
+              label={t("whisper.model")}
               value={whisperPrefs.value.model}
               options={[
                 { value: "large-v3-turbo", label: "large-v3-turbo" },
@@ -473,14 +519,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="whisper-language"
-            title={ctx.t("whisper.language")}
-            description={ctx.t("whisper.language.description")}
+            title={t("whisper.language")}
+            description={t("whisper.language.description")}
           >
             <ui.Select
-              label={ctx.t("whisper.language")}
+              label={t("whisper.language")}
               value={whisperPrefs.value.language}
               options={[
-                { value: "", label: ctx.t("whisper.language.auto") },
+                { value: "", label: t("whisper.language.auto") },
                 { value: "es", label: "Español" },
                 { value: "en", label: "English" },
                 { value: "pt", label: "Português" },
@@ -491,11 +537,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="whisper-test"
-            title={ctx.t("whisper.test")}
-            description={ctx.t("whisper.test.description")}
+            title={t("whisper.test")}
+            description={t("whisper.test.description")}
           >
             <ui.Button busy={whisperBusy()} onClick={() => void testWhisper()}>
-              {ctx.t("whisper.test.run")}
+              {t("whisper.test.run")}
             </ui.Button>
           </ui.SettingsRow>
         </Show>
@@ -503,11 +549,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         <Show when={enginePrefs.value.mode === "whispercpp"}>
           <ui.SettingsRow
             id="whispercpp-model"
-            title={ctx.t("whispercpp.model")}
-            description={ctx.t("whispercpp.model.description")}
+            title={t("whispercpp.model")}
+            description={t("whispercpp.model.description")}
           >
             <ui.Select
-              label={ctx.t("whispercpp.model")}
+              label={t("whispercpp.model")}
               value={whisperCppPrefs.value.model}
               options={[
                 { value: "base-q5_1", label: "base-q5_1 · 57 MB" },
@@ -519,14 +565,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="whispercpp-language"
-            title={ctx.t("whispercpp.language")}
-            description={ctx.t("whispercpp.language.description")}
+            title={t("whispercpp.language")}
+            description={t("whispercpp.language.description")}
           >
             <ui.Select
-              label={ctx.t("whispercpp.language")}
+              label={t("whispercpp.language")}
               value={whisperCppPrefs.value.language}
               options={[
-                { value: "auto", label: ctx.t("whispercpp.language.auto") },
+                { value: "auto", label: t("whispercpp.language.auto") },
                 { value: "es", label: "Español" },
                 { value: "en", label: "English" },
                 { value: "pt", label: "Português" },
@@ -537,38 +583,38 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="whispercpp-ffmpeg"
-            title={ctx.t("whispercpp.ffmpeg")}
+            title={t("whispercpp.ffmpeg")}
             description={ffmpegDescription()}
           >
             <Show when={ffmpeg()?.available === false}>
               <ui.Button busy={whisperCppFfmpegBusy()} onClick={() => void installFfmpeg()}>
-                {ctx.t("whispercpp.ffmpeg.install")}
+                {t("whispercpp.ffmpeg.install")}
               </ui.Button>
             </Show>
             <Show when={ffmpeg()?.available !== false}>
               <ui.Button onClick={() => void readWhisperCppStatus().catch(() => {})}>
-                {ctx.t("whispercpp.test.run")}
+                {t("whispercpp.test.run")}
               </ui.Button>
             </Show>
           </ui.SettingsRow>
 
           <ui.SettingsRow
             id="whispercpp-install"
-            title={ctx.t("whispercpp.install")}
-            description={ctx.t("whispercpp.install.description")}
+            title={t("whispercpp.install")}
+            description={t("whispercpp.install.description")}
           >
             <ui.Button busy={whisperCppBusy()} onClick={() => void installWhisperCpp()}>
-              {ctx.t("whispercpp.install.run")}
+              {t("whispercpp.install.run")}
             </ui.Button>
           </ui.SettingsRow>
 
           <ui.SettingsRow
             id="whispercpp-test"
-            title={ctx.t("whispercpp.test")}
-            description={ctx.t("whispercpp.test.description")}
+            title={t("whispercpp.test")}
+            description={t("whispercpp.test.description")}
           >
             <ui.Button busy={whisperCppCheckBusy()} onClick={() => void checkWhisperCpp()}>
-              {ctx.t("whispercpp.test.run")}
+              {t("whispercpp.test.run")}
             </ui.Button>
           </ui.SettingsRow>
         </Show>
@@ -576,11 +622,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         <Show when={enginePrefs.value.mode === "system"}>
           <ui.SettingsRow
             id="language"
-            title={ctx.t("settings.language")}
-            description={ctx.t("settings.language.description")}
+            title={t("settings.language")}
+            description={t("settings.language.description")}
           >
             <ui.Select
-              label={ctx.t("settings.language")}
+              label={t("settings.language")}
               value={prefs.value.locale}
               options={localeOptions().length > 0 ? localeOptions() : FALLBACK_LOCALES.map((value) => ({ value, label: value }))}
               onChange={(value) => patch({ locale: value })}
@@ -589,33 +635,33 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
           <ui.SettingsRow
             id="confidence"
-            title={ctx.t("settings.confidence")}
-            description={ctx.t("settings.confidence.description")}
+            title={t("settings.confidence")}
+            description={t("settings.confidence.description")}
           >
             <ui.Select
-              label={ctx.t("settings.confidence")}
+              label={t("settings.confidence")}
               value={String(prefs.value.minConfidence)}
               options={[
-                { value: "0.2", label: ctx.t("confidence.low") },
-                { value: "0.4", label: ctx.t("confidence.normal") },
-                { value: "0.6", label: ctx.t("confidence.high") },
+                { value: "0.2", label: t("confidence.low") },
+                { value: "0.4", label: t("confidence.normal") },
+                { value: "0.6", label: t("confidence.high") },
               ]}
               onChange={(value) => patch({ minConfidence: Number(value) || 0.4 })}
             />
           </ui.SettingsRow>
 
-          <ui.SettingsRow id="space" title={ctx.t("settings.space")} description={ctx.t("settings.space.description")}>
+          <ui.SettingsRow id="space" title={t("settings.space")} description={t("settings.space.description")}>
             <ui.Switch
-              label={ctx.t("settings.space")}
+              label={t("settings.space")}
               hideLabel
               checked={prefs.value.trailingSpace}
               onChange={(checked) => patch({ trailingSpace: checked })}
             />
           </ui.SettingsRow>
 
-          <ui.SettingsRow id="focus" title={ctx.t("settings.focus")} description={ctx.t("settings.focus.description")}>
+          <ui.SettingsRow id="focus" title={t("settings.focus")} description={t("settings.focus.description")}>
             <ui.Switch
-              label={ctx.t("settings.focus")}
+              label={t("settings.focus")}
               hideLabel
               checked={prefs.value.autoFocus}
               onChange={(checked) => patch({ autoFocus: checked })}
@@ -624,18 +670,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         </Show>
       </ui.SettingsSection>
 
-      <ui.SettingsSection title={ctx.t("speech.section")}>
+      <ui.SettingsSection title={t("speech.section")}>
         <ui.SettingsRow
           id="tts-engine"
-          title={ctx.t("speech.engine")}
-          description={ctx.t("speech.engine.description")}
+          title={t("speech.engine")}
+          description={t("speech.engine.description")}
         >
           <ui.Select
-            label={ctx.t("speech.engine")}
+            label={t("speech.engine")}
             value={ttsPrefs.value.engine}
             options={[
-              { value: "edge", label: ctx.t("speech.engine.edge") },
-              { value: "system", label: ctx.t("speech.engine.system") },
+              { value: "edge", label: t("speech.engine.edge") },
+              { value: "system", label: t("speech.engine.system") },
             ]}
             onChange={(value) => patchTts(value)}
           />
@@ -643,11 +689,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
         <ui.SettingsRow
           id="voice"
-          title={ctx.t("speech.voice")}
-          description={ctx.t("speech.voice.description")}
+          title={t("speech.voice")}
+          description={t("speech.voice.description")}
         >
           <ui.Select
-            label={ctx.t("speech.voice")}
+            label={t("speech.voice")}
             value={voiceValue()}
             options={voiceOptions()}
             onChange={(value) => selectVoice(value)}
@@ -657,24 +703,24 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         <Show when={props.speaker.error()}>
           <ui.SettingsRow
             id="tts-error"
-            title={ctx.t("speech.edge.error")}
+            title={t("speech.edge.error")}
             description={props.speaker.error()}
           />
         </Show>
 
         <ui.SettingsRow
           id="rate"
-          title={ctx.t("speech.rate")}
-          description={ctx.t("speech.rate.description")}
+          title={t("speech.rate")}
+          description={t("speech.rate.description")}
         >
           <ui.Select
-            label={ctx.t("speech.rate")}
+            label={t("speech.rate")}
             value={String(speechPrefs.value.rate)}
             options={[
-              { value: "0.8", label: ctx.t("speech.rate.slow") },
-              { value: "1", label: ctx.t("speech.rate.normal") },
-              { value: "1.2", label: ctx.t("speech.rate.fast") },
-              { value: "1.5", label: ctx.t("speech.rate.faster") },
+              { value: "0.8", label: t("speech.rate.slow") },
+              { value: "1", label: t("speech.rate.normal") },
+              { value: "1.2", label: t("speech.rate.fast") },
+              { value: "1.5", label: t("speech.rate.faster") },
             ]}
             onChange={(value) => patchSpeech({ rate: Number(value) || 1 })}
           />
@@ -682,11 +728,11 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
         <ui.SettingsRow
           id="skip-code"
-          title={ctx.t("speech.skipCode")}
-          description={ctx.t("speech.skipCode.description")}
+          title={t("speech.skipCode")}
+          description={t("speech.skipCode.description")}
         >
           <ui.Switch
-            label={ctx.t("speech.skipCode")}
+            label={t("speech.skipCode")}
             hideLabel
             checked={speechPrefs.value.skipCode}
             onChange={(checked) => patchSpeech({ skipCode: checked })}
@@ -695,18 +741,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
         <ui.SettingsRow
           id="preview"
-          title={ctx.t("speech.preview")}
-          description={ctx.t("speech.preview.description")}
+          title={t("speech.preview")}
+          description={t("speech.preview.description")}
         >
-          <ui.Button onClick={() => void preview()}>{ctx.t("read.idle")}</ui.Button>
+          <ui.Button onClick={() => void preview()}>{t("read.idle")}</ui.Button>
         </ui.SettingsRow>
       </ui.SettingsSection>
 
       <Show when={platform() !== "linux"}>
-        <ui.SettingsSection title={ctx.t("settings.test.section")}>
-          <ui.SettingsRow id="test" title={ctx.t("settings.test")} description={ctx.t("settings.test.description")}>
+        <ui.SettingsSection title={t("settings.test.section")}>
+          <ui.SettingsRow id="test" title={t("settings.test")} description={t("settings.test.description")}>
             <ui.Button busy={busy()} onClick={() => void test()}>
-              {ctx.t("settings.test.run")}
+              {t("settings.test.run")}
             </ui.Button>
           </ui.SettingsRow>
         </ui.SettingsSection>

@@ -36,6 +36,7 @@ export { cleanForSpeech, chunkForSpeech } from "../speech-text"
 export function createSpeaker(
   ctx: SetupContext<typeof definition>,
   speech: IpcClient<typeof Speech.spec>,
+  t: (key: string, params?: Record<string, string | number | boolean>) => string,
 ): Speaker {
   const prefs = ctx.stores.speech
   const initial = ctx.stores.tts.value
@@ -89,7 +90,7 @@ export function createSpeaker(
           setVoices(list.map((voice) => ({ id: voice.id, label: voice.label })))
           setError("")
         } else {
-          setError(ctx.t("speech.edge.error"))
+          setError(t("speech.edge.error"))
         }
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause))
@@ -223,8 +224,8 @@ export function createSpeaker(
             setSpeaking(false)
             ctx.toast.show({
               variant: "error",
-              title: ctx.t("read.title"),
-              description: ctx.t("error.edge"),
+              title: t("read.title"),
+              description: t("error.edge"),
             })
           }
           return
@@ -259,8 +260,8 @@ export function createSpeaker(
           setSpeaking(false)
           ctx.toast.show({
             variant: "error",
-            title: ctx.t("read.title"),
-            description: ctx.t("error.edge"),
+            title: t("read.title"),
+            description: t("error.edge"),
           })
         })
       })()
@@ -331,7 +332,7 @@ export function createSpeaker(
     }
 
     setSpeaking(false)
-    throw new Error(ctx.t("read.noVoices"))
+    throw new Error(t("read.noVoices"))
   }
 
   const lastAssistantText = async () => {
@@ -367,13 +368,13 @@ export function createSpeaker(
   void refreshVoices()
 
   const preview = async () => {
-    const started = await speak(ctx.t("speech.preview.text"))
+    const started = await speak(t("speech.preview.text"))
     if (started) {
       const detail =
         engine() === "edge"
           ? `Edge · ${voice()}`
           : `${backend()} · ${prefs.value.voiceURI || "auto"}`
-      ctx.toast.show({ variant: "default", title: ctx.t("read.title"), description: detail })
+      ctx.toast.show({ variant: "default", title: t("read.title"), description: detail })
     }
     return started
   }

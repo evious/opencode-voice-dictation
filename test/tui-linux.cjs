@@ -144,10 +144,14 @@ const mocks = {
       return state.insertResult
     },
   },
+  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
       setMode(mode) {
         state.statusModes.push(mode)
+      },
+      setLocale(locale) {
+        state.statusLocale = locale
       },
       dispose() {
         state.statusDisposed = true
@@ -265,6 +269,8 @@ function makeContext(options = {}) {
       state.voiceCalls++
       return state.voices
     },
+    uiSettings: async () => ({ locale: "auto" }),
+    setUiLocale: async (input) => ({ locale: input.locale }),
   }
 
   const client = {

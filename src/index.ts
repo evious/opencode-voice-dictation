@@ -16,8 +16,23 @@ export default Plugin.define({
   async setup(ctx) {
     const whisper = new WhisperEngine()
     const whisperCpp = new WhisperCppEngine()
+    const uiLocaleKey = "ui-locale"
+    const uiLocales = new Set(["auto", "es", "en", "pt"])
+
+    const readUiLocale = async () => {
+      const value = await ctx.storage.get(uiLocaleKey)
+      return typeof value === "string" && uiLocales.has(value) ? value : "auto"
+    }
+
+    const writeUiLocale = async (locale: string) => {
+      const next = uiLocales.has(locale) ? locale : "auto"
+      await ctx.storage.set(uiLocaleKey, next)
+      return { locale: next }
+    }
 
     await ctx.rpc.register(VoiceRpc, {
+      uiSettings: async () => ({ locale: await readUiLocale() }),
+      setUiLocale: async (input) => writeUiLocale((input as { locale: string }).locale),
       capabilities: async () => ({
         platform: process.platform,
         engines:

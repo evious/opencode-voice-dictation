@@ -159,6 +159,35 @@ export const VoiceRpc = {
         additionalProperties: false,
       },
     },
+    uiSettings: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          locale: { type: "string" },
+        },
+        required: ["locale"],
+        additionalProperties: false,
+      },
+    },
+    setUiLocale: {
+      input: {
+        type: "object",
+        properties: {
+          locale: { type: "string" },
+        },
+        required: ["locale"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          locale: { type: "string" },
+        },
+        required: ["locale"],
+        additionalProperties: false,
+      },
+    },
     whisperCppTranscribe: {
       input: {
         type: "object",

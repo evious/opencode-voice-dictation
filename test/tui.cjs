@@ -35,6 +35,8 @@ const state = {
   storageSettings: undefined,
   statusModes: [],
   statusDisposed: false,
+  statusLocale: undefined,
+  uiLocaleWrites: [],
   voices: [
     { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
     { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
@@ -54,6 +56,8 @@ function reset() {
   state.storageSettings = undefined
   state.statusModes = []
   state.statusDisposed = false
+  state.statusLocale = undefined
+  state.uiLocaleWrites = []
   state.voices = [
     { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
     { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
@@ -110,10 +114,14 @@ const mocks = {
   "./tui/insert.js": {
     insertIntoPrompt: async () => ({ ok: false, method: "none", message: "" }),
   },
+  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
       setMode(mode) {
         state.statusModes.push(mode)
+      },
+      setLocale(locale) {
+        state.statusLocale = locale
       },
       dispose() {
         state.statusDisposed = true
@@ -167,6 +175,11 @@ function makeContext(options = {}) {
         return "YXVkaW8="
       },
       edgeVoices: async () => state.voices,
+      uiSettings: async () => ({ locale: "auto" }),
+      setUiLocale: async (input) => {
+        state.uiLocaleWrites.push(input.locale)
+        return { locale: input.locale }
+      },
     }),
   }
 
@@ -355,6 +368,26 @@ async function run() {
 
     if (state.storageSettings.engine !== "system") throw new Error(`engine ${state.storageSettings.engine}`)
     cleanup()
+  })
+
+  await test("settings menu shares the interface language", async () => {
+    const h = makeContext()
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["locale", "en", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.storageSettings.locale !== "en") throw new Error(`locale ${state.storageSettings.locale}`)
+    if (!state.uiLocaleWrites.includes("en")) throw new Error("shared locale was not written")
+    cleanup()
+  })
+
+  await test("translates TUI strings into English and Portuguese", async () => {
+    const { tuiTranslate } = mocks["./tui/i18n.js"]
+    if (tuiTranslate("es", "Lectura detenida.") !== "Lectura detenida.") throw new Error("es passthrough")
+    if (tuiTranslate("en", "Lectura detenida.") !== "Reading stopped.") throw new Error("en missing")
+    if (tuiTranslate("pt", "Lectura detenida.") !== "Leitura interrompida.") throw new Error("pt missing")
+    if (tuiTranslate("en", "Error: {error}", { error: "x" }) !== "Error: x") throw new Error("params")
   })
 
   await test("falls back to the system voice when Edge playback fails", async () => {

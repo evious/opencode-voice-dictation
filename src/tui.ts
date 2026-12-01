@@ -9,6 +9,7 @@ import { insertIntoPrompt } from "./tui/insert.js"
 import { startLinuxRecording, type LinuxRecording } from "./tui/linux/dictation.js"
 import { playMp3Base64 as playMp3Linux, speakLinux } from "./tui/linux/playback.js"
 import { createStatusController, type StatusController } from "./tui/status.js"
+import { tuiTranslate } from "./tui/i18n.js"
 import { sendVoiceTypingShortcut } from "./win-h.js"
 
 const DEFAULT_VOICE = "es-ES-XimenaNeural"
@@ -27,6 +28,7 @@ type TuiSettings = {
   voice: string
   rate: number
   skipCode: boolean
+  locale: string
 }
 
 type Active = {
@@ -88,6 +90,9 @@ export default Plugin.define({
       voice: optionString("voice", DEFAULT_VOICE),
       rate: Math.max(0.5, Math.min(2, optionNumber("rate", DEFAULT_RATE))),
       skipCode: optionBoolean("skipCode", true),
+      locale: ["auto", "es", "en", "pt"].includes(optionString("locale", "auto"))
+        ? optionString("locale", "auto")
+        : "auto",
     }
 
     const [settings, updateSettings] = context.storage.store<TuiSettings>("settings", { initial })
@@ -97,6 +102,75 @@ export default Plugin.define({
     const rpc = context.client.rpc(VoiceRpc)
     const configRoot = process.env.XDG_CONFIG_HOME || join(homedir(), ".config")
     const cliPath = join(configRoot, "opencode", "cli.json")
+    const baseLocale = ["es", "en", "pt"].includes(optionString("locale", "es"))
+      ? optionString("locale", "es")
+      : "es"
+    const tr = (source: string, params?: Record<string, string | number>) =>
+      tuiTranslate(settings.locale === "auto" ? baseLocale : settings.locale, source, params)
+
+    type DialogInput = {
+      title?: string
+      message?: string
+      label?: { confirm?: string; cancel?: string }
+      options?: readonly { title: string; value: string; description?: string; disabled?: boolean; category?: string }[]
+    }
+
+    const trDialog = (input: DialogInput): any => ({
+      ...input,
+      ...(input.title ? { title: tr(input.title) } : {}),
+      ...(input.message ? { message: tr(input.message) } : {}),
+      ...(input.label
+        ? {
+            label: {
+              ...input.label,
+              ...(input.label.confirm ? { confirm: tr(input.label.confirm) } : {}),
+              ...(input.label.cancel ? { cancel: tr(input.label.cancel) } : {}),
+            },
+          }
+        : {}),
+      ...(input.options
+        ? {
+            options: input.options.map((option) => ({
+              ...option,
+              title: tr(option.title),
+              ...(option.description ? { description: tr(option.description) } : {}),
+            })),
+          }
+        : {}),
+    })
+
+    const ui = {
+      ...context.ui,
+      toast: {
+        show: (options: { title?: string; message: string; variant?: "info" | "success" | "warning" | "error"; duration?: number }) =>
+          context.ui.toast.show({
+            ...options,
+            ...(options.title ? { title: tr(options.title) } : {}),
+            message: tr(options.message),
+          }),
+      },
+      dialog: {
+        ...context.ui.dialog,
+        alert: (options: any) => context.ui.dialog.alert(trDialog(options)),
+        confirm: (options: any) => context.ui.dialog.confirm(trDialog(options)),
+        select: (options: any) => context.ui.dialog.select(trDialog(options)),
+        prompt: (options: any) => context.ui.dialog.prompt(trDialog(options)),
+      },
+    } as typeof context.ui
+
+    // The server keeps one interface language shared by Desktop and TUI.
+    void rpc
+      .uiSettings({})
+      .then((value) => {
+        const locale = (value as { locale: string }).locale
+        if (["auto", "es", "en", "pt"].includes(locale) && locale !== settings.locale) {
+          void updateSettings((draft) => {
+            draft.locale = locale
+          })
+          status?.setLocale(locale === "auto" ? baseLocale : locale)
+        }
+      })
+      .catch(() => {})
 
     let generation = 0
     let busy = false
@@ -109,7 +183,7 @@ export default Plugin.define({
     let status: StatusController | undefined
 
     const toast = (message: string, variant: "info" | "success" | "warning" | "error" = "info") => {
-      context.ui.toast.show({ title: "Dictado por voz", message, variant })
+      ui.toast.show({ title: "Dictado por voz", message, variant })
     }
 
     const stop = () => {
@@ -191,14 +265,14 @@ export default Plugin.define({
 
         let status = (await rpc.whisperCppStatus({ model })) as Status
         if (status.error) {
-          toast(`whisper.cpp no está listo: ${status.error}`, "error")
+          toast(tr("whisper.cpp no está listo: {error}", { error: status.error }), "error")
           return false
         }
 
         if (!status.installed) {
-          const accepted = await context.ui.dialog.confirm({
+          const accepted = await ui.dialog.confirm({
             title: "whisper.cpp",
-            message: `Falta el motor o el modelo ${model}. ¿Descargarlo ahora?`,
+            message: tr("Falta el motor o el modelo {model}. ¿Descargarlo ahora?", { model }),
             label: { confirm: "Descargar", cancel: "Cancelar" },
           })
 
@@ -210,7 +284,7 @@ export default Plugin.define({
           toast("Descargando whisper.cpp…", "info")
           const install = (await rpc.whisperCppInstall({ model })) as { ok: boolean; model: string; error: string }
           if (!install.ok) {
-            toast(`No se pudo instalar whisper.cpp: ${install.error}`, "error")
+            toast(tr("No se pudo instalar whisper.cpp: {error}", { error: install.error }), "error")
             return false
           }
 
@@ -218,7 +292,7 @@ export default Plugin.define({
         }
 
         if (!status.ffmpeg) {
-          const accepted = await context.ui.dialog.confirm({
+          const accepted = await ui.dialog.confirm({
             title: "ffmpeg",
             message: "ffmpeg es necesario para convertir el audio. ¿Instalarlo ahora?",
             label: { confirm: "Instalar", cancel: "Cancelar" },
@@ -236,7 +310,7 @@ export default Plugin.define({
           }
           if (!install.ok) {
             const command = install.command ? ` ${install.command}` : ""
-            toast(`No se pudo instalar ffmpeg: ${install.error}.${command}`, "error")
+            toast(tr("No se pudo instalar ffmpeg: {error}.{command}", { error: install.error, command }), "error")
             return false
           }
 
@@ -251,7 +325,7 @@ export default Plugin.define({
         prepared = true
         return true
       } catch (error) {
-        toast(`No se pudo comprobar whisper.cpp: ${errorMessage(error)}`, "error")
+        toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
         return false
       }
     }
@@ -290,14 +364,14 @@ export default Plugin.define({
         const hint = multiline && !pasteHintShown
         if (hint) pasteHintShown = true
         const extra = hint
-          ? ` Si la TUI muestra «pegó N líneas», pon "prompt.paste": "full" en ${cliPath} para ver el texto completo.`
+          ? ` ${tr("Si la TUI muestra «pegó N líneas», pon \"prompt.paste\": \"full\" en {path} para ver el texto completo.", { path: cliPath })}`
           : ""
 
         if (inserted.message) toast(inserted.message + extra, "info")
-        else if (extra) toast(`Dictado insertado.${extra}`, "info")
+        else if (extra) toast(`${tr("Dictado insertado.")}${extra}`, "info")
         else toast("Dictado insertado.", "success")
       } catch (error) {
-        toast(`No se pudo transcribir: ${errorMessage(error)}`, "error")
+        toast(tr("No se pudo transcribir: {error}", { error: errorMessage(error) }), "error")
       } finally {
         transcribing = false
         status?.setMode("idle")
@@ -317,7 +391,7 @@ export default Plugin.define({
 
       if (active) stop()
 
-      const route = context.ui.router.current()
+      const route = ui.router.current()
       if (route.type !== "session") {
         toast("Abre una sesión para dictar en el prompt.", "warning")
         return
@@ -329,10 +403,10 @@ export default Plugin.define({
       try {
         recording = await startLinuxRecording({ maxSeconds })
         status?.setMode("recording")
-        toast(`Grabando… Pulsa /dictado otra vez para parar (máx. ${maxSeconds}s).`, "info")
+        toast(tr("Grabando… Pulsa /dictado otra vez para parar (máx. {seconds}s).", { seconds: maxSeconds }), "info")
       } catch (error) {
         status?.setMode("idle")
-        toast(`No se pudo grabar: ${errorMessage(error)}`, "error")
+        toast(tr("No se pudo grabar: {error}", { error: errorMessage(error) }), "error")
       }
     }
 
@@ -343,7 +417,7 @@ export default Plugin.define({
         await sendVoiceTypingShortcut()
         toast("Dictado de Windows abierto. Habla y el texto aparecerá en el prompt.", "info")
       } catch (error) {
-        toast(`No se pudo abrir el dictado: ${errorMessage(error)}`, "error")
+        toast(tr("No se pudo abrir el dictado: {error}", { error: errorMessage(error) }), "error")
       }
     }
 
@@ -370,7 +444,7 @@ export default Plugin.define({
         return
       }
 
-      const route = context.ui.router.current()
+      const route = ui.router.current()
       if (route.type !== "session") {
         toast("Abre una sesión para leer su última respuesta.", "warning")
         return
@@ -456,7 +530,7 @@ export default Plugin.define({
         await speakSystem(cleaned, current)
       } catch (error) {
         if (current === generation) {
-          toast(`No se pudo leer la respuesta: ${errorMessage(error)}`, "error")
+          toast(tr("No se pudo leer la respuesta: {error}", { error: errorMessage(error) }), "error")
         }
       } finally {
         if (current === generation) {
@@ -491,6 +565,18 @@ export default Plugin.define({
     }
 
     const settingsMenu = async () => {
+      // Pick up a language changed from Desktop before showing the menu.
+      try {
+        const value = await rpc.uiSettings({})
+        const locale = (value as { locale: string }).locale
+        if (["auto", "es", "en", "pt"].includes(locale) && locale !== settings.locale) {
+          await updateSettings((draft) => {
+            draft.locale = locale
+          })
+          status?.setLocale(locale === "auto" ? baseLocale : locale)
+        }
+      } catch {}
+
       while (true) {
         const options: Array<{ title: string; value: string; description?: string }> = []
 
@@ -504,6 +590,11 @@ export default Plugin.define({
         }
 
         options.push(
+          {
+            title: "Idioma de la interfaz",
+            value: "locale",
+            description: settings.locale === "auto" ? "Automático" : settings.locale,
+          },
           { title: "Motor de lectura", value: "engine", description: settings.engine },
           { title: "Voz", value: "voice", description: settings.voice },
           { title: "Velocidad", value: "rate", description: `${settings.rate}×` },
@@ -524,7 +615,7 @@ export default Plugin.define({
           { title: "Salir", value: "done" },
         )
 
-        const choice = await context.ui.dialog.select({
+        const choice = await ui.dialog.select({
           title: "Ajustes de dictado por voz",
           options,
         })
@@ -532,7 +623,7 @@ export default Plugin.define({
         if (!choice || choice === "done") return
 
         if (choice === "model") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Modelo whisper.cpp",
             current: settings.model,
             options: [
@@ -550,7 +641,7 @@ export default Plugin.define({
         }
 
         if (choice === "language") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Idioma del dictado",
             current: settings.language,
             options: [
@@ -569,7 +660,7 @@ export default Plugin.define({
         }
 
         if (choice === "maxSeconds") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Duración máxima de grabación",
             current: String(settings.maxSeconds),
             options: [
@@ -588,7 +679,7 @@ export default Plugin.define({
         }
 
         if (choice === "insert") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Cómo insertar el texto",
             current: settings.insert,
             options: [
@@ -606,8 +697,32 @@ export default Plugin.define({
           continue
         }
 
+        if (choice === "locale") {
+          const value = await ui.dialog.select({
+            title: "Idioma de la interfaz",
+            current: settings.locale,
+            options: [
+              { title: "Español", value: "es" },
+              { title: "English", value: "en" },
+              { title: "Português", value: "pt" },
+            ],
+          })
+          if (value) {
+            await updateSettings((draft) => {
+              draft.locale = value
+            })
+            status?.setLocale(value === "auto" ? baseLocale : value)
+            try {
+              await rpc.setUiLocale({ locale: value })
+            } catch {
+              toast("No se pudo guardar el idioma compartido.", "warning")
+            }
+          }
+          continue
+        }
+
         if (choice === "engine") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Motor de lectura",
             current: settings.engine,
             options: [
@@ -635,15 +750,15 @@ export default Plugin.define({
 
           if (voices.length === 0) {
             voices = [
-              { id: settings.voice, label: `${settings.voice} (actual)` },
+              { id: settings.voice, label: `${settings.voice} ${tr("(actual)")}` },
               { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
               { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
             ]
           } else if (!voices.some((voice) => voice.id === settings.voice)) {
-            voices.unshift({ id: settings.voice, label: `${settings.voice} (actual)` })
+            voices.unshift({ id: settings.voice, label: `${settings.voice} ${tr("(actual)")}` })
           }
 
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Voz de lectura",
             current: settings.voice,
             options: voices.map((voice) => ({
@@ -661,7 +776,7 @@ export default Plugin.define({
         }
 
         if (choice === "rate") {
-          const value = await context.ui.dialog.select({
+          const value = await ui.dialog.select({
             title: "Velocidad de lectura",
             current: String(settings.rate),
             options: [
@@ -680,7 +795,7 @@ export default Plugin.define({
         }
 
         if (choice === "skipCode") {
-          const value = await context.ui.dialog.confirm({
+          const value = await ui.dialog.confirm({
             title: "Omitir bloques de código",
             message: "¿Omitir el código al leer en voz alta?",
             label: { confirm: "Sí", cancel: "No" },
@@ -694,7 +809,7 @@ export default Plugin.define({
         }
 
         if (choice === "paste") {
-          await context.ui.dialog.alert({
+          await ui.dialog.alert({
             title: "Ver texto completo al dictar",
             message: [
               "La TUI compacta los pegados largos como «pegó N líneas».",
@@ -702,7 +817,7 @@ export default Plugin.define({
               "",
               '{ "prompt": { "paste": "full" } }',
               "",
-              `Archivo: ${cliPath}`,
+              tr("Archivo: {path}", { path: cliPath }),
               "",
               "Si no existe, créalo con ese contenido. Se recarga en vivo.",
               "El plugin no modifica ese archivo.",
@@ -721,25 +836,25 @@ export default Plugin.define({
               ffmpegVersion: string
             }
 
-            await context.ui.dialog.alert({
+            await ui.dialog.alert({
               title: "whisper.cpp",
               message: [
-                `Motor/modelo: ${status.installed ? "instalado" : "no instalado"}`,
-                `Modelo: ${status.model}`,
-                `ffmpeg: ${status.ffmpeg ? status.ffmpegVersion : "no instalado"}`,
-                `Error: ${status.error || "—"}`,
+                tr("Motor/modelo: {state}", { state: status.installed ? tr("instalado") : tr("no instalado") }),
+                tr("Modelo: {model}", { model: status.model }),
+                tr("ffmpeg: {version}", { version: status.ffmpeg ? status.ffmpegVersion : tr("no instalado") }),
+                tr("Error: {error}", { error: status.error || "—" }),
               ].join("\n"),
             })
           } catch (error) {
-            toast(`No se pudo comprobar whisper.cpp: ${errorMessage(error)}`, "error")
+            toast(tr("No se pudo comprobar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
           }
           continue
         }
 
         if (choice === "install") {
-          const accepted = await context.ui.dialog.confirm({
+          const accepted = await ui.dialog.confirm({
             title: "whisper.cpp",
-            message: `¿Descargar el modelo ${settings.model} y el motor?`,
+            message: tr("¿Descargar el modelo {model} y el motor?", { model: settings.model }),
             label: { confirm: "Descargar", cancel: "Cancelar" },
           })
           if (!accepted) continue
@@ -753,18 +868,18 @@ export default Plugin.define({
             }
             if (result.ok) {
               prepared = false
-              toast(`whisper.cpp instalado: ${result.model}`, "success")
+              toast(tr("whisper.cpp instalado: {model}", { model: result.model }), "success")
             } else {
-              toast(`No se pudo instalar whisper.cpp: ${result.error}`, "error")
+              toast(tr("No se pudo instalar whisper.cpp: {error}", { error: result.error }), "error")
             }
           } catch (error) {
-            toast(`No se pudo instalar whisper.cpp: ${errorMessage(error)}`, "error")
+            toast(tr("No se pudo instalar whisper.cpp: {error}", { error: errorMessage(error) }), "error")
           }
           continue
         }
 
         if (choice === "ffmpeg") {
-          const accepted = await context.ui.dialog.confirm({
+          const accepted = await ui.dialog.confirm({
             title: "ffmpeg",
             message: "ffmpeg es necesario para convertir el audio. ¿Instalarlo ahora?",
             label: { confirm: "Instalar", cancel: "Cancelar" },
@@ -781,16 +896,16 @@ export default Plugin.define({
               toast("ffmpeg instalado.", "success")
             } else {
               const command = result.command ? ` ${result.command}` : ""
-              toast(`No se pudo instalar ffmpeg: ${result.error}.${command}`, "error")
+              toast(tr("No se pudo instalar ffmpeg: {error}.{command}", { error: result.error, command }), "error")
             }
           } catch (error) {
-            toast(`No se pudo instalar ffmpeg: ${errorMessage(error)}`, "error")
+            toast(tr("No se pudo instalar ffmpeg: {error}", { error: errorMessage(error) }), "error")
           }
           continue
         }
 
         if (choice === "reset") {
-          const accepted = await context.ui.dialog.confirm({
+          const accepted = await ui.dialog.confirm({
             title: "Restablecer ajustes",
             message: "¿Volver a los valores de opencode.jsonc?",
             label: { confirm: "Restablecer", cancel: "Cancelar" },
@@ -811,6 +926,7 @@ export default Plugin.define({
       read: () => read(),
       pause: togglePause,
     })
+    status.setLocale(settings.locale === "auto" ? baseLocale : settings.locale)
 
     context.keymap.layer(() => ({
       mode: "global",
@@ -818,11 +934,11 @@ export default Plugin.define({
       commands: [
         {
           id: "voice-dictation.tui.dictate",
-          title: "Dictar por voz",
+          title: tr("Dictar por voz"),
           description: isLinux
-            ? "Graba con el micrófono y transcribe con whisper.cpp."
-            : "Abre el dictado de Windows (Win+H) en el prompt.",
-          group: "Voz",
+            ? tr("Graba con el micrófono y transcribe con whisper.cpp.")
+            : tr("Abre el dictado de Windows (Win+H) en el prompt."),
+          group: tr("Voz"),
           bind: "<leader>d",
           palette: true,
           slash: { name: "dictado", aliases: ["dictate"] },
@@ -831,9 +947,9 @@ export default Plugin.define({
         },
         {
           id: "voice-dictation.tui.read",
-          title: "Leer última respuesta",
-          description: "Lee en voz alta la última respuesta con voces Edge.",
-          group: "Voz",
+          title: tr("Leer última respuesta"),
+          description: tr("Lee en voz alta la última respuesta con voces Edge."),
+          group: tr("Voz"),
           bind: "<leader>v",
           palette: true,
           slash: { name: "leer", aliases: ["read"] },
@@ -842,9 +958,9 @@ export default Plugin.define({
         },
         {
           id: "voice-dictation.tui.pause",
-          title: "Pausar o reanudar la lectura",
-          description: "Pausa o reanuda la lectura en voz alta.",
-          group: "Voz",
+          title: tr("Pausar o reanudar la lectura"),
+          description: tr("Pausa o reanuda la lectura en voz alta."),
+          group: tr("Voz"),
           bind: "<leader>p",
           palette: true,
           slash: { name: "pausar", aliases: ["pause", "pausa"] },
@@ -853,9 +969,9 @@ export default Plugin.define({
         },
         {
           id: "voice-dictation.tui.settings",
-          title: "Ajustes de dictado por voz",
-          description: "Modelo, idioma, inserción, voz y velocidad.",
-          group: "Voz",
+          title: tr("Ajustes de dictado por voz"),
+          description: tr("Modelo, idioma, inserción, voz y velocidad."),
+          group: tr("Voz"),
           palette: true,
           slash: { name: "ajustes-voz", aliases: ["voice-settings"] },
           suggested: false,

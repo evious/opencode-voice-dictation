@@ -39,6 +39,7 @@ comandos o atajos. En Windows, `Dictar` abre Win+H y la pausa funciona con Edge
 
 `/ajustes-voz` abre un menú con las opciones que usa la TUI:
 
+- **Idioma de la interfaz** (`es`, `en`, `pt`), compartido con Desktop
 - **Modelo** (`base-q5_1` / `small-q5_1`)
 - **Idioma** (`auto`, `es`, `en`, `pt`)
 - **Duración máxima** (30/60/120/300 s)
@@ -56,8 +57,14 @@ omitir código); el dictado sigue siendo Win+H.
 
 Los valores se guardan en el almacenamiento durable de la TUI. La primera vez
 se toman de `opencode.jsonc`; después manda lo elegido en el menú. «Restablecer»
-vuelve a aplicar las opciones actuales del JSON. Los ajustes de la TUI son
-independientes de los de OpenCode Desktop.
+vuelve a aplicar las opciones actuales del JSON. Los ajustes de dictado y
+lectura de la TUI son independientes de los de OpenCode Desktop.
+
+El **idioma de la interfaz** es la excepción: se guarda en el servidor y lo
+comparten Desktop y TUI. Si cambias a English o Português en
+**Ajustes → Dictado por voz → Idioma de la interfaz** en Desktop, la TUI lo usa
+la próxima vez que abras `/ajustes-voz` (y al revés). Los botones
+`🎤 Dictar │ 🔊 Leer │ ⏸ Pausar` también se traducen.
 
 ## Dictados largos y revisión
 
@@ -165,7 +172,8 @@ cambiarlos con `/ajustes-voz`:
       "engine": "edge",
       "voice": "es-ES-XimenaNeural",
       "rate": 1,
-      "skipCode": true
+      "skipCode": true,
+      "locale": "auto"
     }
   }
 ]
@@ -181,6 +189,7 @@ cambiarlos con `/ajustes-voz`:
 | `voice` | `es-ES-XimenaNeural` | Voz de Edge. |
 | `rate` | 1 | Velocidad de lectura. |
 | `skipCode` | true | Omite bloques de código al leer. |
+| `locale` | `auto` | Idioma de la interfaz cuando está en Automático (`auto`, `es`, `en`, `pt`). El elegido en `/ajustes-voz` se comparte con Desktop y tiene prioridad. |
 
 ## WSL
 

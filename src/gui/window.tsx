@@ -11,6 +11,7 @@ import {
 } from "@opencode/plugin/gui"
 import { Dictation, Speech, VoiceTyping } from "./contract"
 import type { definition } from "./definition"
+import { createTranslator } from "./i18n"
 import { createSpeaker, type Speaker } from "./speak"
 import { VoiceSettings } from "./settings"
 import { blobToBase64, startRecording, type Recording } from "./recorder"
@@ -53,13 +54,28 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const dictation = ctx.main(Dictation)
   const speech = ctx.main(Speech)
   const voiceTyping = ctx.main(VoiceTyping)
-  const speaker = createSpeaker(ctx, speech)
   const prefs = ctx.stores.prefs
+  const t = createTranslator(ctx, () => prefs.value.uiLocale)
+  const speaker = createSpeaker(ctx, speech, t)
   const engine = ctx.stores.engine
   const whisper = ctx.stores.whisper
   const whisperCpp = ctx.stores.whispercpp
   const [windowsActive, setWindowsActive] = createSignal(false)
   const [whisperState, setWhisperState] = createSignal<"idle" | "recording" | "transcribing">("idle")
+
+  // The server keeps one interface language shared by Desktop and TUI.
+  void ctx.client
+    .rpc(VoiceRpc)
+    .uiSettings({})
+    .then((value) => {
+      const { locale } = value as { locale: string }
+      if (["auto", "es", "en", "pt"].includes(locale) && locale !== prefs.value.uiLocale) {
+        prefs.update((draft) => {
+          draft.uiLocale = locale
+        })
+      }
+    })
+    .catch(() => {})
 
   // The server owns the OS: it decides which engines exist here. On Linux this
   // switches the default to whisper.cpp and drops the Windows-only engines.
@@ -85,20 +101,20 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const reason = (code: string, detail: string, available: readonly string[]) => {
     switch (code) {
       case "LANGUAGE_NOT_AVAILABLE":
-        return ctx.t("error.language", {
+        return t("error.language", {
           locale: detail || prefs.value.locale,
           available: available.length > 0 ? available.join(", ") : "—",
         })
       case "NO_RECOGNIZERS":
-        return ctx.t("error.none")
+        return t("error.none")
       case "MICROPHONE_UNAVAILABLE":
-        return ctx.t("error.mic")
+        return t("error.mic")
       case "SYSTEM_SPEECH_UNAVAILABLE":
-        return ctx.t("error.system")
+        return t("error.system")
       case "ENGINE_EXIT":
-        return ctx.t("error.exit")
+        return t("error.exit")
       default:
-        return ctx.t("error.unknown", { code })
+        return t("error.unknown", { code })
     }
   }
 
@@ -114,7 +130,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       .catch((cause: unknown) => {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("error.title"),
+          title: t("error.title"),
           description: cause instanceof Error ? cause.message : String(cause),
         })
       })
@@ -135,14 +151,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         setWindowsActive(false)
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("pill.title"),
+          title: t("pill.title"),
           description:
-            cause instanceof Error ? `${ctx.t("error.winh")} ${cause.message}` : ctx.t("error.winh"),
+            cause instanceof Error ? `${t("error.winh")} ${cause.message}` : t("error.winh"),
         })
       })
   }
 
-  const localError = () => ctx.t(localMode() === "whispercpp" ? "error.whispercpp" : "error.whisper")
+  const localError = () => t(localMode() === "whispercpp" ? "error.whispercpp" : "error.whisper")
 
   const startLocal = async () => {
     if (whisperState() !== "idle") return
@@ -154,7 +170,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     } catch (cause) {
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
+        title: t("pill.title"),
         description: errorMessage(cause, localError()),
       })
     }
@@ -202,8 +218,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       if (!text) {
         ctx.toast.show({
           variant: "default",
-          title: ctx.t("pill.title"),
-          description: ctx.t(mode === "whispercpp" ? "whispercpp.empty" : "whisper.empty"),
+          title: t("pill.title"),
+          description: t(mode === "whispercpp" ? "whispercpp.empty" : "whisper.empty"),
         })
         return
       }
@@ -219,8 +235,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       const message = errorMessage(cause, localError())
       ctx.toast.show({
         variant: "error",
-        title: ctx.t("pill.title"),
-        description: message.includes("FFMPEG_MISSING") ? ctx.t("error.ffmpeg") : message,
+        title: t("pill.title"),
+        description: message.includes("FFMPEG_MISSING") ? t("error.ffmpeg") : message,
       })
     } finally {
       setWhisperState("idle")
@@ -253,7 +269,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     }
 
     if (!ctx.sessions.current()) {
-      ctx.toast.show({ variant: "error", title: ctx.t("read.title"), description: ctx.t("read.noSession") })
+      ctx.toast.show({ variant: "error", title: t("read.title"), description: t("read.noSession") })
       return
     }
 
@@ -264,18 +280,18 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       try {
         const text = await speaker.lastAssistantText()
         if (!text.trim()) {
-          ctx.toast.show({ variant: "default", title: ctx.t("read.title"), description: ctx.t("read.empty") })
+          ctx.toast.show({ variant: "default", title: t("read.title"), description: t("read.empty") })
           return
         }
         const started = await speaker.speak(text)
         if (!started) {
-          ctx.toast.show({ variant: "default", title: ctx.t("read.title"), description: ctx.t("read.empty") })
+          ctx.toast.show({ variant: "default", title: t("read.title"), description: t("read.empty") })
         }
       } catch (cause) {
         ctx.toast.show({
           variant: "error",
-          title: ctx.t("read.title"),
-          description: cause instanceof Error ? cause.message : ctx.t("read.error"),
+          title: t("read.title"),
+          description: cause instanceof Error ? cause.message : t("read.error"),
         })
       }
     })()
@@ -283,24 +299,24 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   const readActions = (): ReadAction[] => {
     if (!speaker.speaking()) {
-      return [{ id: "start", label: ctx.t("read.idle"), icon: "outline-audio", run: read }]
+      return [{ id: "start", label: t("read.idle"), icon: "outline-audio", run: read }]
     }
 
     const paused = speaker.paused()
     const actions: ReadAction[] = [
-      { id: "restart", label: ctx.t("read.restart"), icon: "outline-reset", run: () => void speaker.restart() },
+      { id: "restart", label: t("read.restart"), icon: "outline-reset", run: () => void speaker.restart() },
     ]
 
     if (speaker.canPause()) {
       actions.push({
         id: "pause",
-        label: paused ? ctx.t("read.resume") : ctx.t("read.pause"),
+        label: paused ? t("read.resume") : t("read.pause"),
         icon: "outline-audio",
         run: () => speaker.togglePause(),
       })
     }
 
-    actions.push({ id: "stop", label: ctx.t("read.stop"), icon: "xmark-small", run: () => speaker.cancel() })
+    actions.push({ id: "stop", label: t("read.stop"), icon: "xmark-small", run: () => speaker.cancel() })
 
     return actions
   }
@@ -309,7 +325,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     const current = ctx.sessions.current()?.key
 
     if (targetSession && current && current !== targetSession) {
-      ctx.toast.show({ variant: "error", title: ctx.t("error.title"), description: ctx.t("toast.discarded") })
+      ctx.toast.show({ variant: "error", title: t("error.title"), description: t("toast.discarded") })
       return
     }
 
@@ -326,7 +342,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   dictation.on("error", (data) => {
     ctx.toast.show({
       variant: "error",
-      title: ctx.t("error.title"),
+      title: t("error.title"),
       description: reason(data.code, data.detail, data.available),
       persistent: data.code === "LANGUAGE_NOT_AVAILABLE" || data.code === "NO_RECOGNIZERS",
       duration: 8000,
@@ -339,43 +355,43 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     if (engine.value.mode === "windows") {
       return windowsActive()
         ? {
-            label: ctx.t("pill.dictating"),
+            label: t("pill.dictating"),
             icon: "outline-wave-audio",
             tone: "danger",
-            title: ctx.t("pill.stop"),
+            title: t("pill.stop"),
             run: toggle,
           }
         : {
-            label: ctx.t("pill.idle"),
+            label: t("pill.idle"),
             icon: "outline-wave-audio",
-            title: ctx.t("pill.winH"),
+            title: t("pill.winH"),
             run: toggle,
           }
     }
 
     if (engine.value.mode === "whisper" || engine.value.mode === "whispercpp") {
-      const title = ctx.t(engine.value.mode === "whispercpp" ? "pill.whispercpp" : "pill.whisper")
+      const title = t(engine.value.mode === "whispercpp" ? "pill.whispercpp" : "pill.whisper")
 
       if (whisperState() === "recording") {
         return {
-          label: ctx.t("pill.recording"),
+          label: t("pill.recording"),
           icon: "outline-wave-audio",
           tone: "danger",
-          title: ctx.t("pill.stop"),
+          title: t("pill.stop"),
           run: toggle,
         }
       }
 
       if (whisperState() === "transcribing") {
         return {
-          label: ctx.t("pill.transcribing"),
+          label: t("pill.transcribing"),
           icon: "outline-audio",
           title,
         }
       }
 
       return {
-        label: ctx.t("pill.idle"),
+        label: t("pill.idle"),
         icon: "outline-wave-audio",
         title,
         run: toggle,
@@ -385,30 +401,30 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     const status = dictation.state()?.status ?? "idle"
 
     if (status === "starting") {
-      return { label: ctx.t("pill.starting"), icon: "outline-wave-audio", title: ctx.t("pill.title"), run: toggle }
+      return { label: t("pill.starting"), icon: "outline-wave-audio", title: t("pill.title"), run: toggle }
     }
 
     if (status === "listening") {
       return {
-        label: ctx.t("pill.listening"),
+        label: t("pill.listening"),
         icon: "outline-wave-audio",
         tone: "danger",
-        title: ctx.t("pill.stop"),
+        title: t("pill.stop"),
         run: toggle,
       }
     }
 
     if (status === "error") {
       return {
-        label: ctx.t("pill.error"),
+        label: t("pill.error"),
         icon: "outline-wave-audio",
         tone: "warning",
-        title: ctx.t("pill.title"),
+        title: t("pill.title"),
         run: toggle,
       }
     }
 
-    return { label: ctx.t("pill.idle"), icon: "outline-wave-audio", title: ctx.t("pill.title"), run: toggle }
+    return { label: t("pill.idle"), icon: "outline-wave-audio", title: t("pill.title"), run: toggle }
   }
 
   const readView = (): ComposerPillView | undefined => {
@@ -427,10 +443,10 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
       : []
 
     return {
-      label: speaking ? (paused ? ctx.t("read.paused") : ctx.t("read.speaking")) : ctx.t("read.idle"),
+      label: speaking ? (paused ? t("read.paused") : t("read.speaking")) : t("read.idle"),
       icon: "outline-audio",
       tone: speaking ? "success" : undefined,
-      title: ctx.t("read.title"),
+      title: t("read.title"),
       rows: rows.length > 0 ? rows : undefined,
       run: speaking ? undefined : read,
     }
@@ -447,10 +463,16 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(Command, (): Command => ({
     id: "toggle",
-    title: ctx.t("command.toggle"),
-    description: ctx.t("command.toggle.description"),
+    get title() {
+      return t("command.toggle")
+    },
+    get description() {
+      return t("command.toggle.description")
+    },
     keywords: "voice dictation microphone speech dictado voz microfono",
-    group: ctx.t("pill.title"),
+    get group() {
+      return t("pill.title")
+    },
     section: "prompt",
     bind: "mod+shift+m",
     slash: { name: "dictado" },
@@ -461,19 +483,29 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   ctx.add(Command, (): Command => ({
     id: "configure",
-    title: ctx.t("command.configure"),
+    get title() {
+      return t("command.configure")
+    },
     keywords: "voice dictation microphone speech dictado voz microfono",
-    group: ctx.t("pill.title"),
+    get group() {
+      return t("pill.title")
+    },
     enabled: ctx.app.platform === "desktop",
     run: () => ctx.layout.settings(ctx.id),
   }))
 
   ctx.add(Command, (): Command => ({
     id: "read",
-    title: ctx.t("command.read"),
-    description: ctx.t("command.read.description"),
+    get title() {
+      return t("command.read")
+    },
+    get description() {
+      return t("command.read.description")
+    },
     keywords: "read aloud speech voice leer voz altavoz lectura",
-    group: ctx.t("pill.title"),
+    get group() {
+      return t("pill.title")
+    },
     section: "prompt",
     bind: "mod+shift+l",
     slash: { name: "leer" },
@@ -486,29 +518,30 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     id: ctx.id,
     icon: "outline-audio",
     get title() {
-      return ctx.t("settings.title")
+      return t("settings.title")
     },
     get entries() {
       return [
-        { id: "engine", title: ctx.t("settings.engine"), keywords: "engine motor dictation dictado winh voz" },
-        { id: "winh", title: ctx.t("settings.winh"), keywords: "winh windows voice typing dictado" },
-        { id: "language", title: ctx.t("settings.language"), keywords: "voice language idioma voz" },
-        { id: "confidence", title: ctx.t("settings.confidence"), keywords: "voice confidence confianza" },
-        { id: "test", title: ctx.t("settings.test"), keywords: "voice microphone microphone test microfono" },
-        { id: "voice", title: ctx.t("speech.voice"), keywords: "read aloud voice voz lectura altavoz" },
-        { id: "tts-engine", title: ctx.t("speech.engine"), keywords: "voice engine motor edge neural sistema" },
-        { id: "whisper-python", title: ctx.t("whisper.python"), keywords: "whisper python venv entorno" },
-        { id: "whisper-model", title: ctx.t("whisper.model"), keywords: "whisper model modelo" },
-        { id: "whisper-language", title: ctx.t("whisper.language"), keywords: "whisper language idioma" },
-        { id: "whisper-test", title: ctx.t("whisper.test"), keywords: "whisper check comprobar" },
-        { id: "whispercpp-model", title: ctx.t("whispercpp.model"), keywords: "whisper.cpp model modelo" },
-        { id: "whispercpp-language", title: ctx.t("whispercpp.language"), keywords: "whisper.cpp language idioma" },
-        { id: "whispercpp-ffmpeg", title: ctx.t("whispercpp.ffmpeg"), keywords: "whisper.cpp ffmpeg audio convertir" },
-        { id: "whispercpp-install", title: ctx.t("whispercpp.install"), keywords: "whisper.cpp download descargar instalar" },
-        { id: "whispercpp-test", title: ctx.t("whispercpp.test"), keywords: "whisper.cpp check comprobar" },
-        { id: "rate", title: ctx.t("speech.rate"), keywords: "read aloud speed velocidad lectura" },
-        { id: "skip-code", title: ctx.t("speech.skipCode"), keywords: "read aloud code codigo lectura" },
-        { id: "preview", title: ctx.t("speech.preview"), keywords: "read aloud test voice probar voz" },
+        { id: "ui-locale", title: t("settings.uiLocale"), keywords: "language idioma interface interfaz português english" },
+        { id: "engine", title: t("settings.engine"), keywords: "engine motor dictation dictado winh voz" },
+        { id: "winh", title: t("settings.winh"), keywords: "winh windows voice typing dictado" },
+        { id: "language", title: t("settings.language"), keywords: "voice language idioma voz" },
+        { id: "confidence", title: t("settings.confidence"), keywords: "voice confidence confianza" },
+        { id: "test", title: t("settings.test"), keywords: "voice microphone microphone test microfono" },
+        { id: "voice", title: t("speech.voice"), keywords: "read aloud voice voz lectura altavoz" },
+        { id: "tts-engine", title: t("speech.engine"), keywords: "voice engine motor edge neural sistema" },
+        { id: "whisper-python", title: t("whisper.python"), keywords: "whisper python venv entorno" },
+        { id: "whisper-model", title: t("whisper.model"), keywords: "whisper model modelo" },
+        { id: "whisper-language", title: t("whisper.language"), keywords: "whisper language idioma" },
+        { id: "whisper-test", title: t("whisper.test"), keywords: "whisper check comprobar" },
+        { id: "whispercpp-model", title: t("whispercpp.model"), keywords: "whisper.cpp model modelo" },
+        { id: "whispercpp-language", title: t("whispercpp.language"), keywords: "whisper.cpp language idioma" },
+        { id: "whispercpp-ffmpeg", title: t("whispercpp.ffmpeg"), keywords: "whisper.cpp ffmpeg audio convertir" },
+        { id: "whispercpp-install", title: t("whispercpp.install"), keywords: "whisper.cpp download descargar instalar" },
+        { id: "whispercpp-test", title: t("whispercpp.test"), keywords: "whisper.cpp check comprobar" },
+        { id: "rate", title: t("speech.rate"), keywords: "read aloud speed velocidad lectura" },
+        { id: "skip-code", title: t("speech.skipCode"), keywords: "read aloud code codigo lectura" },
+        { id: "preview", title: t("speech.preview"), keywords: "read aloud test voice probar voz" },
       ]
     },
     render: () => <VoiceSettings speaker={speaker} />,

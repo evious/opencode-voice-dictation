@@ -107,7 +107,8 @@ Opciones en `opencode.jsonc`:
       "language": "auto",
       "maxSeconds": 60,
       "insert": "auto",
-      "engine": "edge"
+      "engine": "edge",
+      "locale": "auto"
     }
   }
 ]
@@ -118,12 +119,16 @@ Opciones en `opencode.jsonc`:
 - `engine`: `edge` o `system` (fuerza la voz local).
 - `maxSeconds`: límite de grabación (5–300).
 - `voice`, `rate`, `skipCode`: igual que en el GUI.
+- `locale`: idioma inicial de la interfaz (`auto`, `es`, `en`, `pt`). El
+  elegido en `/ajustes-voz` o en Desktop se comparte y tiene prioridad.
 
 También puedes cambiar estas opciones sin editar JSON con `/ajustes-voz`. El
 menú guarda en el store durable de la TUI; `opencode.jsonc` solo siembra los
 valores la primera vez. «Restablecer» vuelve a aplicar las opciones actuales de
-`opencode.jsonc`. Los ajustes de la TUI son independientes de los de OpenCode
-Desktop.
+`opencode.jsonc`. Los ajustes de dictado y lectura de la TUI son independientes
+de los de OpenCode Desktop; el **idioma de la interfaz** no: se elige en
+`/ajustes-voz` → **Idioma de la interfaz** y es el mismo que en Desktop →
+Ajustes → Dictado por voz.
 
 ### Dictados largos
 
@@ -303,6 +308,7 @@ los propios ajustes. Los motores en la nube del roadmap solo pedirán una API ke
 
 | Ajuste | Por defecto | Qué hace |
 |---|---|---|
+| Idioma de la interfaz | Automático | Español, English o Português. Es el mismo idioma en Desktop y TUI. Automático sigue el idioma de OpenCode en Desktop; en la TUI usa `locale` (por defecto español). |
 | Motor de dictado | Según el sistema | En Windows: Win+H, `System.Speech` o `WhisperX local (WSL)`. En Linux: `whisper.cpp`. |
 | Probar Win+H | — | Solo Windows. Envía el atajo y comprueba que Windows abre su barra de dictado. |
 | Idioma | `es-ES` | Solo para `System.Speech`. Reconocedor instalado en Windows. Si no existe el exacto, usa el mismo idioma base. |

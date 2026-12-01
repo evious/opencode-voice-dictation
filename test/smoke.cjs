@@ -253,6 +253,8 @@ function host(options = {}) {
       state.edgeCalls.push(input)
       return options.edgeAudio ?? Buffer.from("fake-mp3").toString("base64")
     },
+    uiSettings: async () => ({ locale: "auto" }),
+    setUiLocale: async (input) => ({ locale: input.locale }),
     whisperTranscribe: async (input) => {
       state.whisperCalls.push(input)
       return options.whisperResult ?? { text: "texto whisper", language: "es" }
@@ -332,6 +334,7 @@ function host(options = {}) {
       prefs: {
         value: {
           locale: "es-ES",
+          uiLocale: "auto",
           minConfidence: 0.4,
           trailingSpace: true,
           autoFocus: false,
@@ -433,6 +436,13 @@ const TEXT_WITH_CODE =
   "Hola **mundo**.\n\n```js\nconsole.log('no leer')\n```\n\nAdiós, [enlace](https://example.com)."
 
 async function run() {
+  await test("forced interface language translates commands", async () => {
+    use("ok")
+    installWebSpeech()
+    const h = host({ prefs: { uiLocale: "en" } })
+    if (h.command().title !== "Toggle voice dictation") throw new Error(`title ${h.command().title}`)
+  })
+
   await test("happy path inserts text with separator", async () => {
     use("ok")
     installWebSpeech()
