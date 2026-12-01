@@ -201,11 +201,13 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const progressText = (progress: DownloadProgress | undefined, fallback: string) => {
     if (!progress?.active) return fallback
     const percent = progress.total > 0 ? Math.round((progress.received / progress.total) * 100) : 0
-    return t("models.downloading", {
+    const filled = Math.round(percent / 10)
+    const bar = `${"█".repeat(filled)}${"░".repeat(10 - filled)}`
+    return `${bar} ${t("models.downloading", {
       percent,
       received: formatBytes(progress.received),
       total: formatBytes(progress.total),
-    })
+    })}`
   }
 
   const deleteWhisperCppModel = async (model: string) => {
