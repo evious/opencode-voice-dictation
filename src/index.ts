@@ -1,14 +1,21 @@
 import { Plugin } from "@opencode/plugin"
 import { listEdgeVoices, synthesizeEdge } from "./edge.js"
-import { listNemotronModels, NemotronEngine } from "./nemotron/server.js"
+import {
+  cancelNemotronInstall,
+  listNemotronModels,
+  NemotronEngine,
+  nemotronInstallProgress,
+} from "./nemotron/server.js"
 import { VoiceRpc } from "./rpc.js"
 import { WhisperEngine } from "./whisper/server.js"
 import {
+  cancelWhisperCppInstall,
   deleteWhisperCppModel,
   installWhisperCpp,
   listWhisperCppModels,
   WhisperCppEngine,
   installFfmpeg,
+  whisperCppInstallProgress,
 } from "./whispercpp/server.js"
 
 /**
@@ -44,6 +51,8 @@ export default Plugin.define({
       nemotronStatus: async (input) => nemotron.status((input as { model: string }).model),
       nemotronModels: async () => listNemotronModels(),
       nemotronDelete: async (input) => nemotron.delete((input as { model: string }).model),
+      nemotronInstallProgress: async () => nemotronInstallProgress(),
+      nemotronCancelInstall: async () => cancelNemotronInstall(),
       nemotronInstall: async (input) => nemotron.install((input as { model: string }).model),
       nemotronTranscribe: async (input) =>
         nemotron.transcribe(
@@ -104,6 +113,8 @@ export default Plugin.define({
         return whisperCpp.status(model)
       },
       whisperCppModels: async () => listWhisperCppModels(),
+      whisperCppInstallProgress: async () => whisperCppInstallProgress(),
+      whisperCppCancelInstall: async () => cancelWhisperCppInstall(),
       whisperCppDelete: async (input) => {
         whisperCpp.stop()
         return deleteWhisperCppModel((input as { model: string }).model)

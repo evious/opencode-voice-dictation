@@ -400,7 +400,9 @@ on the roadmap will only require an API key.
 | Check Nemotron | — | Checks the local runtime and model. |
 
 Installed whisper.cpp and Nemotron models appear as rows with their file size and
-a **Delete** button. The model selector marks the recommended default.
+a **Delete** button. The model selector marks the recommended default. Downloads
+show a real percentage and can be cancelled; Hugging Face model downloads are
+verified against the published SHA-256 checksum.
 
 ### Read aloud
 

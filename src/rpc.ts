@@ -329,6 +329,54 @@ export const VoiceRpc = {
         additionalProperties: false,
       },
     },
+    whisperCppInstallProgress: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          active: { type: "boolean" },
+          received: { type: "number" },
+          total: { type: "number" },
+          file: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["active", "received", "total", "file", "error"],
+        additionalProperties: false,
+      },
+    },
+    whisperCppCancelInstall: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    nemotronInstallProgress: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          active: { type: "boolean" },
+          received: { type: "number" },
+          total: { type: "number" },
+          file: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["active", "received", "total", "file", "error"],
+        additionalProperties: false,
+      },
+    },
+    nemotronCancelInstall: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
     whisperCppModels: {
       input: { type: "object", additionalProperties: false },
       output: {

@@ -1,13 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import {
   accessSync,
   chmodSync,
   constants,
+  createWriteStream,
   existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -15,6 +17,8 @@ import {
 import { connect } from "node:net"
 import { availableParallelism, homedir, tmpdir } from "node:os"
 import { join } from "node:path"
+import { Readable, Transform } from "node:stream"
+import { pipeline } from "node:stream/promises"
 import { resolveWhisperThreads } from "./threads.js"
 
 const RELEASE = "v1.9.2"
@@ -134,15 +138,68 @@ export function deleteWhisperCppModel(model: string): { ok: boolean; error: stri
   }
 }
 
-async function download(url: string, destination: string): Promise<void> {
-  const response = await fetch(url)
+export interface WhisperCppDownloadProgress {
+  active: boolean
+  received: number
+  total: number
+  file: string
+  error: string
+}
 
-  if (!response.ok) {
+let progress: WhisperCppDownloadProgress = {
+  active: false,
+  received: 0,
+  total: 0,
+  file: "",
+  error: "",
+}
+let controller: AbortController | undefined
+
+export function whisperCppInstallProgress(): WhisperCppDownloadProgress {
+  return { ...progress }
+}
+
+export function cancelWhisperCppInstall(): { ok: boolean } {
+  controller?.abort()
+  return { ok: true }
+}
+
+async function download(url: string, destination: string, signal: AbortSignal, file: string): Promise<string> {
+  const response = await fetch(url, { signal })
+  if (!response.ok || !response.body) {
     throw new Error(`Download failed (${response.status}): ${url}`)
   }
 
+  const expected = (response.headers.get("x-linked-etag") || "").replace(/"/g, "").toLowerCase()
+  const total = Number(response.headers.get("x-linked-size") || response.headers.get("content-length") || 0)
+  progress.total = Number.isFinite(total) ? total : 0
+  progress.received = 0
+  progress.file = file
+
   mkdirSync(rootDir(), { recursive: true })
-  writeFileSync(destination, Buffer.from(await response.arrayBuffer()))
+  const partial = `${destination}.part`
+  const hash = createHash("sha256")
+  const meter = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      hash.update(chunk)
+      progress.received += chunk.length
+      callback(null, chunk)
+    },
+  })
+
+  try {
+    await pipeline(Readable.fromWeb(response.body as never), meter, createWriteStream(partial))
+    const sha256 = hash.digest("hex")
+    if (expected.length === 64 && expected !== sha256) {
+      throw new Error(`Checksum mismatch for ${file}`)
+    }
+    renameSync(partial, destination)
+    writeFileSync(`${destination}.sha256`, `${sha256}\n`)
+    return sha256
+  } catch (cause) {
+    rmSync(partial, { force: true })
+    throw cause
+  }
 }
 
 async function extractZip(file: string, destination: string): Promise<void> {
@@ -431,6 +488,13 @@ export async function installWhisperCpp(model: string): Promise<{ ok: boolean; m
   if (process.platform !== "linux" && process.platform !== "win32") {
     return { ok: false, model: modelFile(model), error: "Whisper.cpp native is only implemented for Windows and Linux" }
   }
+  if (progress.active) {
+    return { ok: false, model: modelFile(model), error: "Another download is already in progress" }
+  }
+
+  const abort = new AbortController()
+  controller = abort
+  progress = { active: true, received: 0, total: 0, file: "", error: "" }
 
   try {
     mkdirSync(rootDir(), { recursive: true })
@@ -438,7 +502,7 @@ export async function installWhisperCpp(model: string): Promise<{ ok: boolean; m
     if (!existsSync(binaryPath())) {
       if (process.platform === "win32") {
         const zip = join(rootDir(), "whisper-bin.zip")
-        await download(WINDOWS_X64_ZIP, zip)
+        await download(WINDOWS_X64_ZIP, zip, abort.signal, "whisper-bin.zip")
         await extractZip(zip, packageDir())
         rmSync(zip, { force: true })
         if (!existsSync(binaryPath())) {
@@ -446,7 +510,7 @@ export async function installWhisperCpp(model: string): Promise<{ ok: boolean; m
         }
       } else {
         const tarball = join(rootDir(), "whisper-bin.tar.gz")
-        await download(process.arch === "arm64" ? ARM64_TARBALL : X64_TARBALL, tarball)
+        await download(process.arch === "arm64" ? ARM64_TARBALL : X64_TARBALL, tarball, abort.signal, "whisper-bin.tar.gz")
         await run("tar", ["-xzf", tarball, "-C", rootDir()])
         rmSync(tarball, { force: true })
         chmodSync(binaryPath(), 0o755)
@@ -455,12 +519,17 @@ export async function installWhisperCpp(model: string): Promise<{ ok: boolean; m
 
     const file = modelFile(model)
     if (!existsSync(modelPath(file))) {
-      await download(`${MODEL_BASE}/${MODELS[file]}`, modelPath(file))
+      await download(`${MODEL_BASE}/${MODELS[file]}`, modelPath(file), abort.signal, MODELS[file])
     }
 
     return { ok: true, model: file, error: "" }
   } catch (cause) {
-    return { ok: false, model: modelFile(model), error: cause instanceof Error ? cause.message : String(cause) }
+    const message = abort.signal.aborted ? "Download cancelled" : cause instanceof Error ? cause.message : String(cause)
+    progress.error = message
+    return { ok: false, model: modelFile(model), error: message }
+  } finally {
+    progress.active = false
+    controller = undefined
   }
 }
 

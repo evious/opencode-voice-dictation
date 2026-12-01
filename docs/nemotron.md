@@ -37,7 +37,8 @@ and `auto` language detection.
 1. Open **Settings → Voice dictation**.
 2. Choose **Nemotron Streaming (local)** as the dictation engine.
 3. Choose the model (`Q8_0`, `Q5_K_M` or `Q4_K_M`).
-4. Press **Download engine**.
+4. Press **Download engine**. The row shows real progress and can be cancelled.
+   The GGUF is verified against the Hugging Face SHA-256 metadata.
 5. Press **Check Nemotron**.
 6. Start dictating.
 

@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process"
-import { createWriteStream, existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
+import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
-import { Readable } from "node:stream"
+import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import type { Session, Stream, TranscribeModel } from "transcribe-cpp"
 import { detectFfmpeg } from "../whispercpp/server.js"
@@ -120,18 +120,68 @@ function runtimeHint(cause: unknown): string {
   return detail
 }
 
-async function download(url: string, destination: string): Promise<void> {
-  const response = await fetch(url)
+export interface NemotronDownloadProgress {
+  active: boolean
+  received: number
+  total: number
+  file: string
+  error: string
+}
+
+let progress: NemotronDownloadProgress = {
+  active: false,
+  received: 0,
+  total: 0,
+  file: "",
+  error: "",
+}
+let controller: AbortController | undefined
+
+export function nemotronInstallProgress(): NemotronDownloadProgress {
+  return { ...progress }
+}
+
+export function cancelNemotronInstall(): { ok: boolean } {
+  controller?.abort()
+  return { ok: true }
+}
+
+async function download(url: string, destination: string, signal: AbortSignal, file: string): Promise<{ sha256: string }> {
+  const response = await fetch(url, { signal })
   if (!response.ok || !response.body) {
     throw new Error(`Download failed (${response.status}): ${url}`)
   }
 
+  const expected = (response.headers.get("x-linked-etag") || "").replace(/"/g, "").toLowerCase()
+  const total = Number(response.headers.get("x-linked-size") || response.headers.get("content-length") || 0)
+  progress.total = Number.isFinite(total) ? total : 0
+  progress.received = 0
+  progress.file = file
+
   mkdirSync(rootDir(), { recursive: true })
   const partial = `${destination}.part`
-  await pipeline(Readable.fromWeb(response.body as never), createWriteStream(partial))
-  // Rename by writing a fresh file: a rename is not atomic across all Windows setups.
-  const { renameSync } = await import("node:fs")
-  renameSync(partial, destination)
+  const hash = createHash("sha256")
+  const meter = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      hash.update(chunk)
+      progress.received += chunk.length
+      callback(null, chunk)
+    },
+  })
+
+  try {
+    await pipeline(Readable.fromWeb(response.body as never), meter, createWriteStream(partial))
+    const sha256 = hash.digest("hex")
+    if (expected.length === 64 && expected !== sha256) {
+      throw new Error(`Checksum mismatch for ${file}`)
+    }
+    renameSync(partial, destination)
+    writeFileSync(`${destination}.sha256`, `${sha256}\n`)
+    return { sha256 }
+  } catch (cause) {
+    rmSync(partial, { force: true })
+    throw cause
+  }
 }
 
 function pcmFromBuffer(buffer: Buffer): Float32Array {
@@ -241,13 +291,26 @@ export class NemotronEngine {
 
   async install(model: string): Promise<{ ok: boolean; model: string; error: string }> {
     const key = modelKey(model)
+    if (progress.active) {
+      return { ok: false, model: MODELS[key].file, error: "Another download is already in progress" }
+    }
+
+    const abort = new AbortController()
+    controller = abort
+    progress = { active: true, received: 0, total: 0, file: MODELS[key].file, error: "" }
+
     try {
       if (!existsSync(modelPath(key))) {
-        await download(`${MODEL_BASE}/${MODELS[key].file}`, modelPath(key))
+        await download(`${MODEL_BASE}/${MODELS[key].file}`, modelPath(key), abort.signal, MODELS[key].file)
       }
       return { ok: true, model: MODELS[key].file, error: "" }
     } catch (cause) {
-      return { ok: false, model: MODELS[key].file, error: errorText(cause) }
+      const message = abort.signal.aborted ? "Download cancelled" : errorText(cause)
+      progress.error = message
+      return { ok: false, model: MODELS[key].file, error: message }
+    } finally {
+      progress.active = false
+      controller = undefined
     }
   }
 

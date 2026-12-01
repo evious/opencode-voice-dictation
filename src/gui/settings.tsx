@@ -53,6 +53,8 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const [nemotronStatus, setNemotronStatus] = createSignal<
     { installed: boolean; model: string; size: number; runtime: boolean; backend: string; error: string } | undefined
   >(undefined)
+  const [whisperCppProgress, setWhisperCppProgress] = createSignal<DownloadProgress | undefined>(undefined)
+  const [nemotronProgress, setNemotronProgress] = createSignal<DownloadProgress | undefined>(undefined)
   const [ffmpeg, setFfmpeg] = createSignal<{ available: boolean; version: string } | undefined>(undefined)
   const [platform, setPlatform] = createSignal("")
   const [whisperCppModels, setWhisperCppModels] = createSignal<
@@ -76,6 +78,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     ffmpeg: boolean
     ffmpegVersion: string
     ffmpegPath: string
+  }
+
+  type DownloadProgress = {
+    active: boolean
+    received: number
+    total: number
+    file: string
+    error: string
   }
 
   const readWhisperCppStatus = async (): Promise<WhisperCppStatus> => {
@@ -186,6 +196,16 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     if (!bytes) return "—"
     if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
     return `${Math.round(bytes / (1024 * 1024))} MB`
+  }
+
+  const progressText = (progress: DownloadProgress | undefined, fallback: string) => {
+    if (!progress?.active) return fallback
+    const percent = progress.total > 0 ? Math.round((progress.received / progress.total) * 100) : 0
+    return t("models.downloading", {
+      percent,
+      received: formatBytes(progress.received),
+      total: formatBytes(progress.total),
+    })
   }
 
   const deleteWhisperCppModel = async (model: string) => {
@@ -422,6 +442,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const installNemotron = async () => {
     setNemotronBusy(true)
+    const timer = setInterval(() => {
+      void ctx.client
+        .rpc(VoiceRpc)
+        .nemotronInstallProgress({})
+        .then((value) => setNemotronProgress(value as DownloadProgress))
+        .catch(() => {})
+    }, 500)
+    void ctx.client
+      .rpc(VoiceRpc)
+      .nemotronInstallProgress({})
+      .then((value) => setNemotronProgress(value as DownloadProgress))
+      .catch(() => {})
     try {
       const result = (await ctx.client.rpc(VoiceRpc).nemotronInstall({
         model: nemotronPrefs.value.model,
@@ -453,8 +485,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         persistent: true,
       })
     } finally {
+      clearInterval(timer)
+      setNemotronProgress(undefined)
       setNemotronBusy(false)
     }
+  }
+
+  const cancelNemotronDownload = () => {
+    void ctx.client.rpc(VoiceRpc).nemotronCancelInstall({}).catch(() => {})
   }
 
   const checkNemotron = async () => {
@@ -502,6 +540,18 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const installWhisperCpp = async () => {
     setWhisperCppBusy(true)
+    const timer = setInterval(() => {
+      void ctx.client
+        .rpc(VoiceRpc)
+        .whisperCppInstallProgress({})
+        .then((value) => setWhisperCppProgress(value as DownloadProgress))
+        .catch(() => {})
+    }, 500)
+    void ctx.client
+      .rpc(VoiceRpc)
+      .whisperCppInstallProgress({})
+      .then((value) => setWhisperCppProgress(value as DownloadProgress))
+      .catch(() => {})
     try {
       const result = (await ctx.client.rpc(VoiceRpc).whisperCppInstall({
         model: whisperCppPrefs.value.model,
@@ -533,8 +583,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         persistent: true,
       })
     } finally {
+      clearInterval(timer)
+      setWhisperCppProgress(undefined)
       setWhisperCppBusy(false)
     }
+  }
+
+  const cancelWhisperCppDownload = () => {
+    void ctx.client.rpc(VoiceRpc).whisperCppCancelInstall({}).catch(() => {})
   }
 
   const checkWhisperCpp = async () => {
@@ -965,11 +1021,16 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           <ui.SettingsRow
             id="whispercpp-install"
             title={t("whispercpp.install")}
-            description={t("whispercpp.install.description")}
+            description={progressText(whisperCppProgress(), t("whispercpp.install.description"))}
           >
             <ui.Button busy={whisperCppBusy()} onClick={() => void installWhisperCpp()}>
               {t("whispercpp.install.run")}
             </ui.Button>
+            <Show when={whisperCppProgress()?.active}>
+              <ui.Button variant="danger" onClick={cancelWhisperCppDownload}>
+                {t("models.cancel")}
+              </ui.Button>
+            </Show>
           </ui.SettingsRow>
 
           <ui.SettingsRow
@@ -1076,11 +1137,16 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           <ui.SettingsRow
             id="nemotron-install"
             title={t("nemotron.install")}
-            description={t("nemotron.install.description")}
+            description={progressText(nemotronProgress(), t("nemotron.install.description"))}
           >
             <ui.Button busy={nemotronBusy()} onClick={() => void installNemotron()}>
               {t("nemotron.install.run")}
             </ui.Button>
+            <Show when={nemotronProgress()?.active}>
+              <ui.Button variant="danger" onClick={cancelNemotronDownload}>
+                {t("models.cancel")}
+              </ui.Button>
+            </Show>
           </ui.SettingsRow>
 
           <ui.SettingsRow
