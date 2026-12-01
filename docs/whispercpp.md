@@ -7,6 +7,12 @@ It transcribes **audio to text** on the CPU, without WSL, Python, or a GPU.
 > `Windows Voice Typing (Win+H)` or `System.Speech`, or download whisper.cpp
 > from Settings.
 
+> **First run:** you do not need to edit JSON or install whisper.cpp by hand.
+> In Desktop, open **Settings → Voice dictation**, choose `whisper.cpp`, install
+> ffmpeg, and press **Download engine**. In the TUI, open `/ajustes-voz` or start
+> `/dictado`; it offers to download the missing engine. Desktop downloads only
+> when you press the button.
+
 ## Requirements
 
 ### Windows
@@ -191,6 +197,7 @@ is tight on resources, stay on `base-q5_1`.
 | Symptom | Cause / solution |
 |---|---|
 | “Whisper.cpp is not installed” | Press **Download engine** in Settings. |
+| I installed the plugin but dictation still asks for whisper.cpp | The plugin and the engine are separate downloads. Open Settings → Voice dictation → **Download engine**, or `/ajustes-voz` in the TUI. |
 | The download fails | Check internet, proxy, or firewall access to GitHub and Hugging Face. |
 | `ffmpeg` not found on Windows | Press **Install ffmpeg** in Settings or run `winget install --id Gyan.FFmpeg -e`. Restart OpenCode if it was just installed. |
 | `ffmpeg` not found on Linux | Press **Install ffmpeg** in Settings or run `sudo apt update && sudo apt install -y ffmpeg`. Check with `ffmpeg -version`. |

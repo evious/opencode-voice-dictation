@@ -78,6 +78,33 @@ the next time you open `/ajustes-voz` (and vice versa). The
 `🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too. The Edge voice list
 also follows this language and selects a matching voice automatically.
 
+## First run
+
+You do not need to edit JSON or install whisper.cpp by hand. The TUI can download
+the engine, model, and ffmpeg from `/ajustes-voz`.
+
+### Windows
+
+- **Win+H**: works without downloads. `/dictado` opens Windows Voice Typing.
+- **whisper.cpp**: open `/ajustes-voz` → **Motor de dictado** →
+  `whisper.cpp (local)`. Then:
+  1. Open **Instalar ffmpeg** if it is missing.
+  2. Choose the microphone in **Micrófono**.
+  3. Open **Instalar whisper.cpp** and wait for the download.
+  4. Press **Comprobar whisper.cpp**.
+
+The first `/dictado` also offers to download the engine when it is missing.
+
+### Linux
+
+- `whisper.cpp` is the local engine.
+- Open `/ajustes-voz` and use **Instalar whisper.cpp** and **Instalar ffmpeg** if
+  they are missing.
+- The first `/dictado` offers to download what is missing.
+
+The first download needs internet. Binaries come from the official
+`ggml-org/whisper.cpp` releases and models from Hugging Face. Audio stays local.
+
 ## Long dictations and review
 
 If the dictation has several lines, the TUI may show it as
@@ -269,6 +296,7 @@ to test transcription.
 | The text is copied but not pasted | Paste with `Ctrl+Shift+V` (or `Ctrl+V`, depending on the terminal). Use `insert: "clipboard"` to skip automatic pasting. |
 | `/dictado` says whisper.cpp is not available | The TUI is connected to a server that is not Windows/Linux. |
 | “whisper.cpp is not ready” | Download the engine/model from the TUI or from Desktop Settings. |
+| I installed the plugin and `/dictado` asks for whisper.cpp | The engine is a separate download. Open `/ajustes-voz` → **Instalar whisper.cpp** and **Instalar ffmpeg**. |
 | ffmpeg is missing on Windows | The TUI offers `winget install --id Gyan.FFmpeg`. Restart OpenCode if it was just installed. |
 | ffmpeg is missing on Linux | The TUI offers to install it; manually: `sudo apt install -y ffmpeg`. |
 | No microphone appears on Windows | Check that ffmpeg is installed, the microphone is enabled, and the app has permission in Windows Settings → Privacy → Microphone. |

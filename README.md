@@ -28,6 +28,10 @@ and the TUI:
 - **Windows and Linux**: the app declares `os: ["windows", "linux"]` and only
   shows the engines available on each system.
 
+> **First run:** after installing, open **Settings → Voice dictation** to choose
+> the engine and download whisper.cpp/ffmpeg if needed. On Windows, Win+H works
+> without downloading anything. In the TUI, use `/ajustes-voz`.
+
 ## Quick install
 
 ```bash
@@ -49,6 +53,24 @@ committed):
 ```bash
 opencode plugin add github:evious/opencode-voice-dictation
 ```
+
+### After installing: first run
+
+You do not need to edit `opencode.json` or install whisper.cpp by hand. The
+plugin can download the engine, model, and ffmpeg from its own settings.
+
+| Environment | First steps |
+|---|---|
+| **Windows Desktop** | Win+H works out of the box. For local/offline dictation: **Settings → Voice dictation → Dictation engine → `whisper.cpp` → Install ffmpeg → Download engine → Check**. |
+| **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → Voice dictation**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
+| **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
+| **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
+
+**Desktop downloads only when you press the button.** The TUI offers a download
+dialog when you dictate without the engine installed.
+
+The first download needs internet. Binaries come from the official
+`ggml-org/whisper.cpp` releases and models from Hugging Face. Audio stays local.
 
 ## TUI (terminal)
 
@@ -417,6 +439,7 @@ the plugin never stores that password.
 | “Open a conversation to read its last message” | On Home or in a new chat with no messages there is no response to read. |
 | WhisperX stays on “Transcribing…” | The worker did not start. Check the toast: Python path, CUDA, or Hugging Face token. Guide: <https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md>. |
 | whisper.cpp says “not installed” | Go to Settings → Voice dictation → **Download engine**. It requires internet the first time. |
+| I installed the plugin but dictation asks for whisper.cpp | The engine and model are separate downloads. Open Settings → Voice dictation → **Download engine**, or use `/ajustes-voz` in the TUI. |
 | whisper.cpp fails to download on Windows | Check internet access to GitHub and Hugging Face. The download is `whisper-bin-x64.zip` plus the model. |
 | Windows warns about `whisper-server.exe` | SmartScreen or antivirus may flag the downloaded binary. Allow it only if you trust the official `ggml-org/whisper.cpp` release. |
 | ffmpeg is missing on Windows | Press **Install ffmpeg** in whisper.cpp settings. It uses `winget install --id Gyan.FFmpeg`. If `winget` is unavailable, install it manually or restart OpenCode after installing. |
