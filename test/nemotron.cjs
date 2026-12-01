@@ -6,7 +6,10 @@ const ts = require("typescript")
 
 const root = join(__dirname, "..")
 const home = join(tmpdir(), `nemotron-test-${process.pid}`)
-const modelDir = join(home, ".local", "share", "opencode-voice-dictation", "nemotron")
+const modelDir =
+  process.platform === "darwin"
+    ? join(home, "Library", "Application Support", "opencode-voice-dictation", "nemotron")
+    : join(home, ".local", "share", "opencode-voice-dictation", "nemotron")
 const modelFile = join(modelDir, "nemotron-3.5-asr-streaming-0.6b-Q5_K_M.gguf")
 
 mkdirSync(modelDir, { recursive: true })
