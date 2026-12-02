@@ -1,6 +1,6 @@
 {
   "name": "opencode-voice-dictation",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "description": "Offline voice dictation and read-aloud for OpenCode Desktop (Windows, Linux, macOS) and TUI",
   "license": "MIT",
   "author": "Fran Carlos <francarlos803@gmail.com>",

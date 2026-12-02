@@ -98,6 +98,17 @@ test("regional catalog aliases resolve to the base locale", () => {
   }
 })
 
+test("every literal t() key used by the window exists", () => {
+  const keys = new Set()
+  for (const file of ["src/gui/window.tsx", "src/gui/settings.tsx", "src/gui/speak.ts"]) {
+    const source = readFileSync(join(root, file), "utf8")
+    for (const match of source.matchAll(/\bt\(\s*"([^"]+)"\s*[,)]/g)) keys.add(match[1])
+  }
+  for (const key of keys) {
+    if (!(key in base)) throw new Error(`missing ${key}`)
+  }
+})
+
 test("auto delegates to ctx.t with the params", () => {
   let received
   const t = createTranslator(
