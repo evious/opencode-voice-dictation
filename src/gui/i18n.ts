@@ -4,11 +4,11 @@ type Params = Record<string, string | number | boolean>
 
 const catalog = (definition as unknown as { i18n?: Record<string, Record<string, string>> }).i18n
 
-/** Interpolates `{name}` like the host's `ctx.t`. */
+/** Interpolates `{{name}}`, matching the host's `ctx.t`. */
 function format(template: string, params?: Params): string {
   if (!params) return template
 
-  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+  return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) => {
     const value = params[name]
     return value === undefined ? match : String(value)
   })
@@ -24,6 +24,9 @@ export function translate(locale: string, key: string, params?: Params): string 
 /**
  * Returns a translator that follows the app language for `auto`, and the
  * plugin catalog for a forced language.
+ *
+ * `auto` delegates to `ctx.t`, which resolves the host locale and interpolates
+ * `{{name}}` placeholders. A forced language uses the plugin catalog directly.
  */
 export function createTranslator(
   ctx: { t(key: string, params?: Params): string },
@@ -32,6 +35,11 @@ export function createTranslator(
   return (key, params) => {
     const value = locale()
     if (!value || value === "auto") return ctx.t(key, params)
+
+    const english = catalog?.en ?? {}
+    const table = catalog?.[value] ?? english
+    if (table[key] === undefined && english[key] === undefined) return ctx.t(key, params)
+
     return translate(value, key, params)
   }
 }

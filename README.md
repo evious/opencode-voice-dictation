@@ -1,7 +1,29 @@
-# Voice dictation for OpenCode Desktop and TUI
+<p align="center">
+  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-icon.png" width="88" alt="OpenCode Voice Dictation">
+</p>
+
+<h1 align="center">Voice dictation for OpenCode</h1>
+
+<p align="center">
+  <strong>Dictate the prompt. Hear the answer. Never leave the editor.</strong><br>
+  Windows · Linux · macOS · 99 dictation languages · local-first
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/opencode-voice-dictation"><img alt="npm version" src="https://img.shields.io/npm/v/opencode-voice-dictation?color=8b7cf6"></a>
+  <a href="https://www.npmjs.com/package/opencode-voice-dictation"><img alt="npm downloads" src="https://img.shields.io/npm/dm/opencode-voice-dictation"></a>
+  <a href="https://github.com/evious/opencode-voice-dictation/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/evious/opencode-voice-dictation/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/evious/opencode-voice-dictation/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/evious/opencode-voice-dictation"></a>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-hero.png" alt="Dictate and Read pills above the OpenCode composer" width="100%">
+</p>
 
 An [OpenCode](https://opencode.ai) V2 plugin that adds voice to the desktop app
-and the TUI:
+and the TUI. Dictate with Win+H, `System.Speech`, whisper.cpp, WhisperX or
+Nemotron; read the last response with Edge neural voices or the system voices.
+Audio stays local except for the optional Edge voice.
 
 - **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
   writing into the prompt with its neural engine. You can also use the offline
@@ -10,14 +32,9 @@ and the TUI:
 - **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
   use Win+H, whisper.cpp or Nemotron; on Linux it uses whisper.cpp or Nemotron.
   Also `<leader>d`, `<leader>v`, and `<leader>p`.
-- **Accurate dictation**: by default it delegates to Windows Voice Typing
-  (Win+H).
-- **Offline mode**: `System.Speech` remains available as an alternative with no
-  internet connection and without relying on Windows dictation.
-- **Native Linux**: on Ubuntu, `whisper.cpp` transcribes on the CPU without WSL
-  or Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
-- **Native Windows whisper.cpp**: download and run `whisper.cpp` on the CPU from
-  Settings, without WSL or Python.
+- **Offline engines**: `System.Speech`, whisper.cpp and Nemotron work without
+  internet. whisper.cpp runs on the CPU on Windows and Linux without WSL or
+  Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
 - **Nemotron Streaming (local)**: GPU/CPU streaming transcription with partial
   text while you speak. Downloads a GGUF model once; audio stays local. See
   [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md).
@@ -38,6 +55,16 @@ and the TUI:
 > **First run:** after installing, open **Settings → Voice dictation** to choose
 > the engine and download whisper.cpp/ffmpeg if needed. On Windows, Win+H works
 > without downloading anything. In the TUI, use `/ajustes-voz`.
+
+## See it in action
+
+| Dictation states | Six interface languages |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-states.png" width="420" alt="Dictate, recording and transcribing states"> | <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-ui-languages.png" width="420" alt="Interface language selector with six languages"> |
+
+| 99 dictation languages | TUI settings |
+|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-dictation-languages.png" width="420" alt="Dictation language selector"> | <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-tui.png" width="420" alt="TUI settings menu"> |
 
 ## Languages
 
@@ -97,6 +124,10 @@ The first download needs internet. Binaries come from the official
 
 The package exports a TUI part for Windows and Linux. Dictate and listen to the
 last response without leaving the terminal:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/evious/opencode-voice-dictation/main/images/readme-tui.png" alt="TUI settings menu" width="70%">
+</p>
 
 | Command | Shortcut | Action |
 | --- | --- | --- |
@@ -595,6 +626,11 @@ better, in server environment variables.
 ## Development
 
 ```
+images/
+├── readme-*.png             README screenshots
+├── source/                  Original screenshots and gallery assets
+└── build_readme.py          Rebuilds the README screenshots
+
 src/
 ├── index.ts                 Server part: registers RPCs and capabilities
 ├── rpc.ts                   Shared RPC contract (voices, synthesis, dictation)
