@@ -154,6 +154,7 @@ const mocks = {
     return require(name)
   }),
   "./languages.js": loadTs(join(root, "src", "languages.ts")),
+  "./terms.js": loadTs(join(root, "src", "terms.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
@@ -421,6 +422,19 @@ async function run() {
     if (!state.statusModes.includes("recording")) throw new Error(`modes ${JSON.stringify(state.statusModes)}`)
     if (!state.statusModes.includes("transcribing")) throw new Error(`modes ${JSON.stringify(state.statusModes)}`)
     if (!state.statusModes.includes("idle")) throw new Error(`modes ${JSON.stringify(state.statusModes)}`)
+    cleanup()
+  })
+
+  await test("passes the global vocabulary to whisper.cpp", async () => {
+    const h = makeContext({ terms: "opencode, --max-tokens" })
+    const cleanup = definition.setup(h.context)
+    const dictate = command(h.layers, "dictate")
+
+    await dictate.run()
+    await dictate.run()
+
+    const call = state.transcribeCalls[0]
+    if (call.prompt !== "Glossary: opencode, --max-tokens.") throw new Error(`prompt ${call.prompt}`)
     cleanup()
   })
 

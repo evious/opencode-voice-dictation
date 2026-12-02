@@ -128,6 +128,7 @@ const mocks = {
     return require(name)
   }),
   "./languages.js": loadTs(join(root, "src", "languages.ts")),
+  "./terms.js": loadTs(join(root, "src", "terms.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({

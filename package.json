@@ -1,6 +1,6 @@
 {
   "name": "opencode-voice-dictation",
-  "version": "0.23.1",
+  "version": "0.24.0",
   "description": "Offline voice dictation and read-aloud for OpenCode Desktop (Windows, Linux, macOS) and TUI",
   "license": "MIT",
   "author": "Fran Carlos <francarlos803@gmail.com>",
@@ -56,7 +56,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch",
-    "test": "node test/speech-text.cjs && node test/windows-dictation.cjs && node test/languages.cjs && node test/gui-locales.cjs && node test/nemotron.cjs && node test/tui.cjs && node test/tui-linux.cjs && node test/smoke.cjs",
+    "test": "node test/speech-text.cjs && node test/windows-dictation.cjs && node test/languages.cjs && node test/gui-locales.cjs && node test/terms.cjs && node test/nemotron.cjs && node test/tui.cjs && node test/tui-linux.cjs && node test/smoke.cjs",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run typecheck && npm run build && npm test"
   },

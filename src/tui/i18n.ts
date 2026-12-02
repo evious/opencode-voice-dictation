@@ -145,6 +145,13 @@ const en: Record<string, string> = {
   "Motor/modelo: no instalado": "Engine/model: not installed",
   "Idioma de la interfaz": "Interface language",
   "Idioma de lectura": "Reading language",
+  "Términos globales": "Global terms",
+  "Términos del proyecto": "Project terms",
+  "Nombres de funciones, flags, rutas y productos separados por comas.":
+    "Function names, flags, paths and product names separated by commas.",
+  "Abre una sesión para editar el glosario del proyecto.":
+    "Open a session to edit the project glossary.",
+  "{count} términos": "{count} terms",
   "Dictar por voz": "Dictate by voice",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Records from the microphone and transcribes with whisper.cpp.",
@@ -333,6 +340,13 @@ const pt: Record<string, string> = {
   "Motor/modelo: no instalado": "Motor/modelo: não instalado",
   "Idioma de la interfaz": "Idioma da interface",
   "Idioma de lectura": "Idioma de leitura",
+  "Términos globales": "Termos globais",
+  "Términos del proyecto": "Termos do projeto",
+  "Nombres de funciones, flags, rutas y productos separados por comas.":
+    "Nomes de funções, flags, caminhos e produtos separados por vírgulas.",
+  "Abre una sesión para editar el glosario del proyecto.":
+    "Abra uma sessão para editar o glossário do projeto.",
+  "{count} términos": "{count} termos",
   "Dictar por voz": "Ditar por voz",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Grava do microfone e transcreve com whisper.cpp.",

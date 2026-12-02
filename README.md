@@ -77,6 +77,9 @@ Audio stays local except for the optional Edge voice.
   System voices depend on what the OS has installed.
 - The language of reading and the language of dictation are separate settings,
   so you can read in one language and dictate in another.
+- **Custom vocabulary** (global and per project) is available for whisper.cpp
+  and WhisperX. Nemotron is tuned for live streaming — speak and see partial
+  text while you talk — and does not use the glossary yet.
 
 ## Quick install
 
@@ -192,6 +195,7 @@ Options in `opencode.jsonc`:
       "engine": "edge",
       "locale": "auto",
       "readLanguage": "auto",
+      "terms": "",
       "dictation": "winh",
       "micDevice": "",
       "threads": 0,
@@ -215,6 +219,9 @@ Options in `opencode.jsonc`:
   `zh`, `fr`, …).
 - `readLanguage`: language used to choose the reading voice. `auto` follows the
   interface language in the TUI.
+- `terms`: global vocabulary for whisper.cpp, comma-separated. Project terms are
+  stored per workspace in the TUI store. It biases recognition; it is not a
+  guarantee. Nemotron does not use it.
 - `dictation`: Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or
   `nemotron`.
 - `micDevice`: Windows only. DirectShow microphone name; empty selects the first
@@ -382,8 +389,9 @@ rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
 | Action | How |
 |---|---|
 | Start / stop dictation | Click the 🎤 pill above the composer |
-| Dictation shortcut | `Ctrl+Shift+M` (configurable in Settings → Keybinds) |
+| Dictation shortcut | `Ctrl+Shift+M` or `Ctrl+Shift+D` (configurable in Settings → Keybinds) |
 | Dictation command | `/dictado` in the prompt |
+| Custom vocabulary | Click the **Terms** pill next to Dictate/Read, or Settings → Voice dictation → Global/Project vocabulary. Whisper engines only. |
 | Read the last message | Click the “Read” pill, or press `Ctrl+Shift+L` |
 | Read command | `/leer` in the prompt |
 | Settings | Settings → Voice dictation, or the palette: “Voice dictation settings” |
@@ -435,6 +443,9 @@ on the roadmap will only require an API key.
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
 | Space before text | Yes | `System.Speech` only. Separates the dictation from what is already written. |
 | Focus the prompt when done | Yes | `System.Speech` only. Moves the cursor to the prompt after each phrase. |
+| Global vocabulary | — | Whisper engines. Comma-separated function names, flags, paths and product names. It biases recognition; it is not a guarantee. |
+| Project vocabulary | — | Whisper engines. Stored per workspace directory, so each project can have its own terms. |
+| Terms pill | — | Next to Dictate/Read. Opens the global and project vocabulary editors. Hidden for Nemotron. |
 | Test microphone | — | `System.Speech` only. Lists installed languages and checks the microphone. |
 | Environment Python | WhisperX venv path | WhisperX only. Python from the venv that has `whisperx`. |
 | Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |

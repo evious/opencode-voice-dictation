@@ -192,6 +192,22 @@ whisper-server (persistent process)
 | Download engine | — | Downloads the binary and the selected model. |
 | Check whisper.cpp | — | Shows whether the server, model, and ffmpeg are ready. |
 
+## Custom vocabulary
+
+Use the **Terms** pill next to Dictate/Read, or **Settings → Voice dictation →
+Global vocabulary / Project vocabulary**, to paste a comma-separated list of
+function names, flags, paths and product names.
+
+- Global terms apply to every project.
+- Project terms are stored per workspace directory and are added after the
+  global terms.
+- The plugin sends the list as whisper.cpp's `prompt` with
+  `carry_initial_prompt=true`, so the decoder is biased toward those terms.
+- Keep the list short: the plugin caps it at 60 terms / 900 characters. It is a
+  hint, not a guarantee, so review the transcript before sending.
+
+Nemotron does not use this vocabulary yet; it is tuned for live streaming.
+
 ## Approximate performance
 
 It depends on the CPU. With the default Automatic thread count:

@@ -649,6 +649,7 @@ export class WhisperCppEngine {
     language: string
     model: string
     threads?: number
+    prompt?: string
   }): Promise<WhisperCppResult> {
     const ffmpeg = await detectFfmpeg()
 
@@ -692,6 +693,10 @@ export class WhisperCppEngine {
 
       const form = new FormData()
       form.append("file", new Blob([new Uint8Array(readFileSync(wav))], { type: "audio/wav" }), "audio.wav")
+      if (input.prompt) {
+        form.append("prompt", input.prompt)
+        form.append("carry_initial_prompt", "true")
+      }
 
       const response = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form })
 

@@ -22,6 +22,10 @@ The model transcribes 32 language-locales out of the box, including Spanish
 hint; the runtime rejects the literal string `auto`. The plugin asks the loaded
 model for its exact language list, so the selector only shows supported locales.
 
+> Custom vocabulary is not used by Nemotron yet. Nemotron is tuned for live
+> streaming — speak and see partial text while you talk. The glossary is applied
+> to whisper.cpp and WhisperX only.
+
 ## Requirements
 
 - **OpenCode Desktop** on Windows, Linux or macOS.

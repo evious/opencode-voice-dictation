@@ -13,6 +13,8 @@ export interface WhisperInput {
   language: string
   python: string
   model: string
+  prompt?: string
+  hotwords?: string
 }
 
 export interface WhisperResult {
@@ -238,7 +240,15 @@ export class WhisperEngine {
         }, 120000)
 
         this.waiters.set(id, { resolve, reject, timer })
-        this.child?.stdin?.write(`${JSON.stringify({ id, path, language: input.language })}\n`)
+        this.child?.stdin?.write(
+          `${JSON.stringify({
+            id,
+            path,
+            language: input.language,
+            prompt: input.prompt || undefined,
+            hotwords: input.hotwords || undefined,
+          })}\n`,
+        )
       })
     } finally {
       try {

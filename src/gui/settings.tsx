@@ -476,13 +476,52 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     patchSpeech({ voiceURI: value })
   }
 
-  const patch = (change: { uiLocale?: string; locale?: string; minConfidence?: number; trailingSpace?: boolean; autoFocus?: boolean }) => {
+  const patch = (change: {
+    uiLocale?: string
+    locale?: string
+    minConfidence?: number
+    trailingSpace?: boolean
+    autoFocus?: boolean
+    terms?: string
+  }) => {
     prefs.update((draft) => {
       if (change.uiLocale !== undefined) draft.uiLocale = change.uiLocale
       if (change.locale !== undefined) draft.locale = change.locale
       if (change.minConfidence !== undefined) draft.minConfidence = change.minConfidence
       if (change.trailingSpace !== undefined) draft.trailingSpace = change.trailingSpace
       if (change.autoFocus !== undefined) draft.autoFocus = change.autoFocus
+      if (change.terms !== undefined) draft.terms = change.terms
+    })
+  }
+
+  const folderName = (path: string) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path
+
+  const projectOptions = () => {
+    const entries = new Map<string, string>()
+    const current = ctx.sessions.current()
+    if (current?.directory) {
+      entries.set(current.directory, current.project?.name ?? folderName(current.directory))
+    }
+    for (const session of ctx.sessions.list?.() ?? []) {
+      const directory = session.location?.directory
+      if (directory && !entries.has(directory)) entries.set(directory, folderName(directory))
+    }
+    return [...entries.entries()].map(([value, label]) => ({ value, label }))
+  }
+
+  const [projectChoice, setProjectChoice] = createSignal("")
+  const termsProject = () => {
+    const options = projectOptions()
+    const chosen = projectChoice()
+    if (chosen && options.some((option) => option.value === chosen)) return chosen
+    return options[0]?.value ?? ""
+  }
+
+  const patchProjectTerms = (value: string) => {
+    const key = termsProject()
+    if (!key) return
+    prefs.update((draft) => {
+      draft.projectTerms = { ...(draft.projectTerms ?? {}), [key]: value }
     })
   }
 
@@ -1321,6 +1360,56 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               onChange={(checked) => patch({ autoFocus: checked })}
             />
           </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="terms-global"
+            title={t("terms.settings.global")}
+            description={t("terms.settings.description")}
+          >
+            <ui.TextInput
+              label={t("terms.settings.global")}
+              value={prefs.value.terms ?? ""}
+              placeholder={t("terms.placeholder")}
+              onInput={(value) => patch({ terms: value })}
+            />
+          </ui.SettingsRow>
+
+          <Show
+            when={projectOptions().length > 0}
+            fallback={
+              <ui.SettingsRow
+                id="terms-project"
+                title={t("terms.settings.project")}
+                description={t("terms.noProject")}
+              />
+            }
+          >
+            <ui.SettingsRow
+              id="terms-project"
+              title={t("terms.project.select")}
+              description={t("terms.settings.project")}
+            >
+              <ui.Select
+                label={t("terms.project.select")}
+                value={termsProject()}
+                options={projectOptions()}
+                onChange={(value) => setProjectChoice(value)}
+              />
+            </ui.SettingsRow>
+
+            <ui.SettingsRow
+              id="terms-project-value"
+              title={t("terms.settings.project")}
+              description={t("terms.settings.description")}
+            >
+              <ui.TextInput
+                label={t("terms.settings.project")}
+                value={(prefs.value.projectTerms ?? {})[termsProject()] ?? ""}
+                placeholder={t("terms.placeholder")}
+                onInput={(value) => patchProjectTerms(value)}
+              />
+            </ui.SettingsRow>
+          </Show>
         </Show>
       </ui.SettingsSection>
 

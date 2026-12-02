@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+from dataclasses import replace
 
 import whisperx
 
@@ -36,6 +37,21 @@ for raw in sys.stdin:
         request = json.loads(line)
         request_id = request.get("id")
         language = request.get("language") or None
+        prompt = request.get("prompt") or None
+        hotwords = request.get("hotwords") or None
+
+        # WhisperX keeps decode options on the pipeline. The vocabulary is a
+        # hint for the next transcription only; reset it when the request has
+        # no terms so one dictation cannot leak into the next.
+        if hasattr(model, "options"):
+            try:
+                model.options = replace(model.options, initial_prompt=prompt, hotwords=hotwords)
+            except Exception:
+                try:
+                    model.options = replace(model.options, initial_prompt=prompt)
+                except Exception:
+                    pass
+
         audio = whisperx.load_audio(request["path"])
         result = model.transcribe(audio, language=language)
         text = " ".join(

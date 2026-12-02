@@ -24,7 +24,7 @@ const definition = loadTs(
   join(root, "src", "gui", "definition.ts"),
   (name) => {
     if (name === "effect") {
-      return { Schema: { Struct: () => ({}), Number: {}, Boolean: {}, String: {} } }
+      return { Schema: { Struct: () => ({}), Record: () => ({}), Number: {}, Boolean: {}, String: {} } }
     }
     if (name === "@opencode/plugin/gui") {
       return { Plugin: { define: (value) => value }, Store: { global: () => ({}) } }

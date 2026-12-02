@@ -51,6 +51,7 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 - **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
 - **Nemotron model** (`q8_0`, `q5_k_m`, `q4_k_m`)
 - **Language** (Automatic or any language the selected engine supports: whisper.cpp has 99, Nemotron has 32)
+- **Global terms** and **Project terms** (whisper.cpp only)
 - **Threads** (Automatic or 2–16)
 - **Streaming chunk** (240/480/1120 ms)
 - **Maximum duration** (30/60/120/300 s)
@@ -269,6 +270,7 @@ them with `/ajustes-voz`:
 |---|---|---|
 | `model` | `base-q5_1` | whisper.cpp model (`base-q5_1`, `small-q5_1`, `medium-q5_0`, or `large-v3-turbo-q5_0`). Larger models are more accurate but slower on CPU. |
 | `language` | `auto` | Transcription language. Any base code the engine supports (`es`, `en`, `ru`, `zh`, `fr`, …); `auto` follows the interface language. |
+| `terms` | empty | Global vocabulary for whisper.cpp. Comma-separated function names, flags, paths and product names. Project terms are stored per workspace in the TUI store. |
 | `maxSeconds` | 60 | Recording limit (5–300). |
 | `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |
 | `engine` | `edge` | `edge` or `system` for read-aloud. |

@@ -199,6 +199,13 @@ export const ru: Record<string, string> = {
   "No se grabó audio. Revisa el micrófono y el dispositivo de entrada.":
     "Аудио не записано. Проверьте микрофон и устройство ввода.",
   "Idioma de lectura": "Язык чтения",
+  "Términos globales": "Общие термины",
+  "Términos del proyecto": "Термины проекта",
+  "Nombres de funciones, flags, rutas y productos separados por comas.":
+    "Имена функций, флаги, пути и названия продуктов через запятую.",
+  "Abre una sesión para editar el glosario del proyecto.":
+    "Откройте сеанс, чтобы изменить словарь проекта.",
+  "{count} términos": "Терминов: {count}",
 }
 
 export const zh: Record<string, string> = {
@@ -383,6 +390,13 @@ export const zh: Record<string, string> = {
   "No se grabó audio. Revisa el micrófono y el dispositivo de entrada.":
     "未录制到音频。请检查麦克风和输入设备。",
   "Idioma de lectura": "朗读语言",
+  "Términos globales": "全局术语",
+  "Términos del proyecto": "项目术语",
+  "Nombres de funciones, flags, rutas y productos separados por comas.":
+    "用逗号分隔函数名、参数、路径和产品名称。",
+  "Abre una sesión para editar el glosario del proyecto.":
+    "打开一个会话以编辑项目词汇。",
+  "{count} términos": "{count} 个术语",
 }
 
 export const fr: Record<string, string> = {
@@ -579,4 +593,11 @@ export const fr: Record<string, string> = {
   "No se grabó audio. Revisa el micrófono y el dispositivo de entrada.":
     "Aucun audio enregistré. Vérifiez le microphone et le périphérique d'entrée.",
   "Idioma de lectura": "Langue de lecture",
+  "Términos globales": "Termes globaux",
+  "Términos del proyecto": "Termes du projet",
+  "Nombres de funciones, flags, rutas y productos separados por comas.":
+    "Noms de fonctions, options, chemins et produits séparés par des virgules.",
+  "Abre una sesión para editar el glosario del proyecto.":
+    "Ouvrez une session pour modifier le glossaire du projet.",
+  "{count} términos": "{count} termes",
 }

@@ -118,6 +118,23 @@ the GPU. After that, each short-phrase dictation takes ~1–2 s.
 Recording happens in the window (`getUserMedia` + `MediaRecorder`, WebM/Opus)
 and is sent over RPC to the plugin server.
 
+## Custom vocabulary
+
+WhisperX supports two mechanisms, and the plugin uses both:
+
+- `hotwords` for the comma-separated term list (function names, flags, paths,
+  product names).
+- `initial_prompt` with a short `Glossary: …` sentence.
+
+The **Terms** pill next to Dictate/Read and **Settings → Voice dictation →
+Global vocabulary / Project vocabulary** edit the list. Global terms apply
+everywhere; project terms are stored per workspace directory and are added after
+the global terms.
+
+The worker updates the pipeline options before each transcription, so the
+vocabulary applies per request without reloading the model. It is a hint, not a
+guarantee, and the plugin caps it at 60 terms / 900 characters.
+
 ## How it works internally
 
 ```

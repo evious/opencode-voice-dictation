@@ -5,8 +5,10 @@ import {
   SettingsPage,
   usePlugin,
   type ComposerPillRow,
+  type ComposerPillProps,
   type ComposerPillView,
   type IconName,
+  type MountedSession,
   type Plugin,
 } from "@opencode/plugin/gui"
 import { Dictation, Speech, VoiceTyping } from "./contract"
@@ -19,6 +21,7 @@ import { startPcmStreaming, type PcmStream } from "./stream-recorder"
 import { VoiceSettings } from "./settings"
 import { blobToBase64, startRecording, type Recording } from "./recorder"
 import { errorMessage } from "./errors"
+import { buildHotwords, buildWhisperPrompt, mergeTerms, termCount } from "../terms"
 import { VoiceRpc } from "../rpc"
 
 interface ReadAction {
@@ -106,6 +109,12 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     engine.value.mode === "whisper" || engine.value.mode === "whispercpp" || engine.value.mode === "nemotron"
       ? engine.value.mode
       : undefined
+
+  const termsForSession = (session: MountedSession | undefined) => {
+    const key = session?.directory ?? ""
+    const project = key ? ((prefs.value.projectTerms ?? {})[key] ?? "") : ""
+    return mergeTerms(project, prefs.value.terms)
+  }
 
   let targetSession: string | undefined
   let recording: Recording | undefined
@@ -364,6 +373,9 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     try {
       const blob = await current.stop()
       const audio = await blobToBase64(blob)
+      const terms = termsForSession(ctx.sessions.current())
+      const prompt = buildWhisperPrompt(terms)
+      const hotwords = buildHotwords(terms)
       const result = (mode === "whispercpp"
         ? await ctx.client.rpc(VoiceRpc).whisperCppTranscribe({
             audio,
@@ -371,6 +383,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
             language: whisperCpp.value.language,
             model: whisperCpp.value.model,
             threads: whisperCpp.value.threads,
+            prompt,
           })
         : mode === "nemotron"
           ? await ctx.client.rpc(VoiceRpc).nemotronTranscribe({
@@ -385,6 +398,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
               language: whisper.value.language,
               python: whisper.value.python,
               model: whisper.value.model,
+              prompt,
+              hotwords,
             })) as { text: string; language: string }
 
       const text = result.text.trim()
@@ -634,7 +649,65 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     }
   }
 
+  const editTerms = async (target: "global" | "project", session: MountedSession) => {
+    const key = session.directory
+    const current =
+      target === "global" ? (prefs.value.terms ?? "") : ((prefs.value.projectTerms ?? {})[key] ?? "")
+    const value = await ctx.dialogs.prompt({
+      title: target === "global" ? t("terms.global") : t("terms.project"),
+      description: t("terms.description"),
+      placeholder: t("terms.placeholder"),
+      value: current,
+      submit: t("terms.save"),
+    })
+
+    if (value === undefined) return
+    if (target === "global") {
+      prefs.update((draft) => {
+        draft.terms = value
+      })
+    } else {
+      prefs.update((draft) => {
+        draft.projectTerms = { ...(draft.projectTerms ?? {}), [key]: value }
+      })
+    }
+  }
+
+  const termsView = (input: ComposerPillProps): ComposerPillView | undefined => {
+    if (ctx.app.platform !== "desktop") return undefined
+    if (engine.value.mode !== "whisper" && engine.value.mode !== "whispercpp") return undefined
+
+    const key = input.session.directory
+    return {
+      label: t("terms.short"),
+      icon: "outline-text",
+      title: t("terms.title"),
+      rows: [
+        {
+          id: "global",
+          label: t("terms.global"),
+          icon: "outline-text",
+          detail: String(termCount(prefs.value.terms)),
+          run: () => void editTerms("global", input.session),
+        },
+        {
+          id: "project",
+          label: t("terms.project"),
+          icon: "outline-text",
+          detail: String(termCount((prefs.value.projectTerms ?? {})[key])),
+          run: () => void editTerms("project", input.session),
+        },
+      ],
+    }
+  }
+
   ctx.add(ComposerPill, () => ({ id: "dictate", show: () => view() }))
+
+  ctx.add(ComposerPill, () => ({
+    id: "terms",
+    order: 2,
+    show: termsView,
+  }))
 
   ctx.add(ComposerPill, () => ({
     id: "read",
@@ -658,6 +731,21 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     section: "prompt",
     bind: "mod+shift+m",
     slash: { name: "dictado" },
+    editable: true,
+    enabled: ctx.app.platform === "desktop",
+    run: toggle,
+  }))
+
+  // A second, hidden shortcut so the default keybind can be changed without
+  // losing the old one. Both toggle the same dictation action.
+  ctx.add(Command, (): Command => ({
+    id: "dictate-hotkey",
+    hidden: true,
+    get title() {
+      return t("command.dictate")
+    },
+    section: "prompt",
+    bind: "mod+shift+d",
     editable: true,
     enabled: ctx.app.platform === "desktop",
     run: toggle,
@@ -725,6 +813,8 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         { id: "winh", title: t("settings.winh"), keywords: "winh windows voice typing dictado" },
         { id: "language", title: t("settings.language"), keywords: "voice language idioma voz" },
         { id: "confidence", title: t("settings.confidence"), keywords: "voice confidence confianza" },
+        { id: "terms-global", title: t("terms.settings.global"), keywords: "terms vocabulary glossary vocabulario glosario" },
+        { id: "terms-project-value", title: t("terms.settings.project"), keywords: "terms project glossary vocabulario proyecto" },
         { id: "test", title: t("settings.test"), keywords: "voice microphone microphone test microfono" },
         { id: "voice", title: t("speech.voice"), keywords: "read aloud voice voz lectura altavoz" },
         { id: "tts-engine", title: t("speech.engine"), keywords: "voice engine motor edge neural sistema" },

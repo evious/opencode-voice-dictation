@@ -19,6 +19,7 @@ import {
   uiLocale,
   UI_LOCALES,
 } from "./languages.js"
+import { buildWhisperPrompt, mergeTerms, termCount } from "./terms.js"
 import { sendVoiceTypingShortcut } from "./win-h.js"
 
 const DEFAULT_VOICE = ""
@@ -56,6 +57,8 @@ type TuiSettings = {
   skipCode: boolean
   locale: string
   readLanguage: string
+  terms: string
+  projectTerms: Record<string, string>
   dictation: string
   micDevice: string
   threads: number
@@ -126,6 +129,8 @@ export default Plugin.define({
         ? optionString("locale", "auto")
         : "auto",
       readLanguage: optionString("readLanguage", "auto"),
+      terms: optionString("terms", ""),
+      projectTerms: {},
       dictation: ["winh", "whispercpp", "nemotron"].includes(
         optionString("dictation", process.platform === "win32" ? "winh" : "whispercpp"),
       )
@@ -152,6 +157,10 @@ export default Plugin.define({
     const baseLocale = uiLocale(configuredLocale) === "auto" ? "es" : uiLocale(configuredLocale)
     const tr = (source: string, params?: Record<string, string | number>) =>
       tuiTranslate(settings.locale === "auto" ? baseLocale : settings.locale, source, params)
+
+    const projectTermsKey = () => context.location?.directory ?? ""
+    const projectTermsValue = () => (settings.projectTerms ?? {})[projectTermsKey()] ?? ""
+    const effectiveTerms = () => mergeTerms(projectTermsValue(), settings.terms)
 
     const chooseVoiceForLanguage = async (language: string) => {
       let list: TuiVoice[] = []
@@ -513,6 +522,7 @@ export default Plugin.define({
               language: settings.language,
               model: settings.model,
               threads: settings.threads,
+              prompt: buildWhisperPrompt(effectiveTerms()),
             })) as { text: string; language: string }
 
         const text = result.text.trim()
@@ -792,6 +802,20 @@ export default Plugin.define({
             { title: "Duración máxima", value: "maxSeconds", description: `${settings.maxSeconds} s` },
             { title: "Inserción", value: "insert", description: settings.insert },
           )
+          if (!nemotronDictation) {
+            options.push(
+              {
+                title: "Términos globales",
+                value: "termsGlobal",
+                description: tr("{count} términos", { count: termCount(settings.terms) }),
+              },
+              {
+                title: "Términos del proyecto",
+                value: "termsProject",
+                description: tr("{count} términos", { count: termCount(projectTermsValue()) }),
+              },
+            )
+          }
           if (isWin) {
             options.push({
               title: "Micrófono",
@@ -1026,6 +1050,41 @@ export default Plugin.define({
           if (value) {
             await updateSettings((draft) => {
               draft.language = value
+            })
+          }
+          continue
+        }
+
+        if (choice === "termsGlobal") {
+          const value = await ui.dialog.prompt({
+            title: "Términos globales",
+            description: "Nombres de funciones, flags, rutas y productos separados por comas.",
+            placeholder: "opencode, whisper.cpp, Nemotron, --max-tokens",
+            value: settings.terms,
+          })
+          if (value !== undefined) {
+            await updateSettings((draft) => {
+              draft.terms = value
+            })
+          }
+          continue
+        }
+
+        if (choice === "termsProject") {
+          const key = projectTermsKey()
+          if (!key) {
+            toast("Abre una sesión para editar el glosario del proyecto.", "warning")
+            continue
+          }
+          const value = await ui.dialog.prompt({
+            title: "Términos del proyecto",
+            description: "Nombres de funciones, flags, rutas y productos separados por comas.",
+            placeholder: "opencode, whisper.cpp, Nemotron, --max-tokens",
+            value: projectTermsValue(),
+          })
+          if (value !== undefined) {
+            await updateSettings((draft) => {
+              draft.projectTerms = { ...(draft.projectTerms ?? {}), [key]: value }
             })
           }
           continue
