@@ -153,6 +153,8 @@ const en: Record<string, string> = {
     "Open a session to edit the project glossary.",
   "{count} términos": "{count} terms",
   "Dictar por voz": "Dictate by voice",
+  "Atajo directo para empezar o parar el dictado.":
+    "Direct shortcut to start or stop dictation.",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Records from the microphone and transcribes with whisper.cpp.",
   "Abre el dictado de Windows (Win+H) en el prompt.":
@@ -348,6 +350,8 @@ const pt: Record<string, string> = {
     "Abra uma sessão para editar o glossário do projeto.",
   "{count} términos": "{count} termos",
   "Dictar por voz": "Ditar por voz",
+  "Atajo directo para empezar o parar el dictado.":
+    "Atalho direto para iniciar ou parar o ditado.",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Grava do microfone e transcreve com whisper.cpp.",
   "Abre el dictado de Windows (Win+H) en el prompt.":

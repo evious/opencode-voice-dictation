@@ -9,13 +9,22 @@ Nemotron Streaming on macOS.**
 
 | Command | Shortcut | Action |
 |---|---|---|
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) or `Ctrl+Shift+Space` | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu. |
 
 They also appear in the command palette (`Ctrl+P`) and in the keyboard-shortcut
-help.
+help. The direct dictation shortcut is `Ctrl+Shift+Space`; change it in
+`cli.json` with the command id `voice-dictation.tui.dictate-direct`:
+
+```json
+{
+  "keybinds": {
+    "voice-dictation.tui.dictate-direct": "ctrl+shift+space"
+  }
+}
+```
 
 ## TUI buttons
 

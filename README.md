@@ -390,6 +390,7 @@ rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
 |---|---|
 | Start / stop dictation | Click the 🎤 pill above the composer |
 | Dictation shortcut | `Ctrl+Shift+M` or `Ctrl+Shift+D` (configurable in Settings → Keybinds) |
+| TUI dictation shortcut | `<leader>d` (default `Ctrl+X`, then `D`) or `Ctrl+Shift+Space` |
 | Dictation command | `/dictado` in the prompt |
 | Custom vocabulary | Click the **Terms** pill next to Dictate/Read, or Settings → Voice dictation → Global/Project vocabulary. Whisper engines only. |
 | Read the last message | Click the “Read” pill, or press `Ctrl+Shift+L` |

@@ -149,6 +149,8 @@ export const ru: Record<string, string> = {
   "Motor/modelo: no instalado": "Движок/модель: не установлено",
   "Idioma de la interfaz": "Язык интерфейса",
   "Dictar por voz": "Диктовать голосом",
+  "Atajo directo para empezar o parar el dictado.":
+    "Прямое сочетание для запуска и остановки диктовки.",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Записывает с микрофона и расшифровывает через whisper.cpp.",
   "Abre el dictado de Windows (Win+H) en el prompt.": "Открывает диктовку Windows (Win+H) в поле ввода.",
@@ -347,6 +349,8 @@ export const zh: Record<string, string> = {
   "Motor/modelo: no instalado": "引擎/模型：未安装",
   "Idioma de la interfaz": "界面语言",
   "Dictar por voz": "语音听写",
+  "Atajo directo para empezar o parar el dictado.":
+    "直接开始或停止听写的快捷键。",
   "Graba con el micrófono y transcribe con whisper.cpp.": "使用麦克风录音并用 whisper.cpp 转写。",
   "Abre el dictado de Windows (Win+H) en el prompt.": "在提示框中打开 Windows 听写 (Win+H)。",
   "Leer última respuesta": "朗读最后一条回复",
@@ -544,6 +548,8 @@ export const fr: Record<string, string> = {
   "Motor/modelo: no instalado": "Moteur/modèle : non installé",
   "Idioma de la interfaz": "Langue de l'interface",
   "Dictar por voz": "Dicter à la voix",
+  "Atajo directo para empezar o parar el dictado.":
+    "Raccourci direct pour démarrer ou arrêter la dictée.",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Enregistre avec le microphone et transcrit avec whisper.cpp.",
   "Abre el dictado de Windows (Win+H) en el prompt.": "Ouvre la dictée Windows (Win+H) dans le prompt.",

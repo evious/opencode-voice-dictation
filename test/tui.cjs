@@ -296,13 +296,15 @@ async function run() {
     const layer = h.layers[0]
     if (!layer) throw new Error("no keymap layer")
     if (layer.mode !== "global") throw new Error(`mode ${layer.mode}`)
-    if (layer.bindings.length !== 3) throw new Error(`bindings ${layer.bindings.length}`)
+    if (layer.bindings.length !== 4) throw new Error(`bindings ${layer.bindings.length}`)
 
     const dictate = command(h.layers, "dictate")
+    const direct = command(h.layers, "dictate-direct")
     const read = command(h.layers, "read")
     const pause = command(h.layers, "pause")
     const settings = command(h.layers, "settings")
     if (dictate.bind !== "<leader>d") throw new Error(`dictate bind ${dictate.bind}`)
+    if (direct.bind !== "ctrl+shift+space") throw new Error(`direct bind ${direct.bind}`)
     if (read.bind !== "<leader>v") throw new Error(`read bind ${read.bind}`)
     if (pause.bind !== "<leader>p") throw new Error(`pause bind ${pause.bind}`)
     if (dictate.slash.name !== "dictado") throw new Error(`dictate slash ${dictate.slash.name}`)

@@ -1426,6 +1426,14 @@ export default Plugin.define({
           run: dictate,
         },
         {
+          id: "voice-dictation.tui.dictate-direct",
+          title: tr("Dictar por voz"),
+          description: tr("Atajo directo para empezar o parar el dictado."),
+          group: tr("Voz"),
+          bind: "ctrl+shift+space",
+          run: dictate,
+        },
+        {
           id: "voice-dictation.tui.read",
           title: tr("Leer última respuesta"),
           description: tr("Lee en voz alta la última respuesta con voces Edge."),
@@ -1458,7 +1466,12 @@ export default Plugin.define({
           run: settingsMenu,
         },
       ],
-      bindings: ["voice-dictation.tui.dictate", "voice-dictation.tui.read", "voice-dictation.tui.pause"],
+      bindings: [
+        "voice-dictation.tui.dictate",
+        "voice-dictation.tui.dictate-direct",
+        "voice-dictation.tui.read",
+        "voice-dictation.tui.pause",
+      ],
     }))
 
     return () => {
