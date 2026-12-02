@@ -1430,7 +1430,15 @@ export default Plugin.define({
           title: tr("Dictar por voz"),
           description: tr("Atajo directo para empezar o parar el dictado."),
           group: tr("Voz"),
-          bind: "ctrl+shift+space",
+          bind: "ctrl+space",
+          run: dictate,
+        },
+        {
+          id: "voice-dictation.tui.dictate-f8",
+          title: tr("Dictar por voz"),
+          description: tr("Atajo directo para empezar o parar el dictado."),
+          group: tr("Voz"),
+          bind: "f8",
           run: dictate,
         },
         {
@@ -1469,6 +1477,7 @@ export default Plugin.define({
       bindings: [
         "voice-dictation.tui.dictate",
         "voice-dictation.tui.dictate-direct",
+        "voice-dictation.tui.dictate-f8",
         "voice-dictation.tui.read",
         "voice-dictation.tui.pause",
       ],

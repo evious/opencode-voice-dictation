@@ -31,7 +31,8 @@ Audio stays local except for the optional Edge voice.
 - **Read aloud**: press “Read” and the last response is spoken.
 - **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
   use Win+H, whisper.cpp or Nemotron; on Linux it uses whisper.cpp or Nemotron.
-  Also `<leader>d`, `<leader>v`, and `<leader>p`.
+  Also `<leader>d`, `<leader>v`, `<leader>p`, and `Ctrl+Space` or `F8` to start
+  or stop dictation.
 - **Offline engines**: `System.Speech`, whisper.cpp and Nemotron work without
   internet. whisper.cpp runs on the CPU on Windows and Linux without WSL or
   Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
@@ -78,8 +79,10 @@ Audio stays local except for the optional Edge voice.
 - The language of reading and the language of dictation are separate settings,
   so you can read in one language and dictate in another.
 - **Custom vocabulary** (global and per project) is available for whisper.cpp
-  and WhisperX. Nemotron is tuned for live streaming — speak and see partial
-  text while you talk — and does not use the glossary yet.
+  and WhisperX. Edit it from the **Terms** pill on Desktop, or from
+  `/ajustes-voz` (`/voice-settings`) in the TUI. Nemotron is tuned for live
+  streaming — speak and see partial text while you talk — and does not use the
+  glossary yet.
 
 ## Quick install
 
@@ -134,10 +137,15 @@ last response without leaving the terminal:
 
 | Command | Shortcut | Action |
 | --- | --- | --- |
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `D`), `Ctrl+Space` or `F8` | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu: model, language, insertion, voice, rate, etc. |
+
+**Direct shortcut:** `Ctrl+Space` and `F8` both start and stop dictation, so on
+Linux/WSL you can use whichever your terminal delivers. `<leader>d` (`Ctrl+X`,
+then `D`) always works. Remap `voice-dictation.tui.dictate-direct` in `cli.json`
+if you prefer another key.
 
 A clickable row appears above the composer:
 
@@ -389,10 +397,10 @@ rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
 | Action | How |
 |---|---|
 | Start / stop dictation | Click the 🎤 pill above the composer |
-| Dictation shortcut | `Ctrl+Shift+M` or `Ctrl+Shift+D` (configurable in Settings → Keybinds) |
-| TUI dictation shortcut | `<leader>d` (default `Ctrl+X`, then `D`) or `Ctrl+Shift+Space` |
+| Dictation shortcut | `Ctrl+Shift+M`, `Ctrl+Shift+D` or `Ctrl+Space` (configurable in Settings → Keybinds) |
+| TUI dictation shortcut | `<leader>d` (default `Ctrl+X`, then `D`), `Ctrl+Space` or `F8` |
 | Dictation command | `/dictado` in the prompt |
-| Custom vocabulary | Click the **Terms** pill next to Dictate/Read, or Settings → Voice dictation → Global/Project vocabulary. Whisper engines only. |
+| Custom vocabulary | Desktop: **Terms** pill next to Dictate/Read, or Settings → Voice dictation → Global/Project vocabulary. TUI: `/ajustes-voz` (`/voice-settings`) → **Global terms** / **Project terms**. Whisper engines only. |
 | Read the last message | Click the “Read” pill, or press `Ctrl+Shift+L` |
 | Read command | `/leer` in the prompt |
 | Settings | Settings → Voice dictation, or the palette: “Voice dictation settings” |

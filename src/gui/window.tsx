@@ -752,6 +752,19 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   }))
 
   ctx.add(Command, (): Command => ({
+    id: "dictate-ctrl-space",
+    hidden: true,
+    get title() {
+      return t("command.dictate")
+    },
+    section: "prompt",
+    bind: "ctrl+space",
+    editable: true,
+    enabled: ctx.app.platform === "desktop",
+    run: toggle,
+  }))
+
+  ctx.add(Command, (): Command => ({
     id: "configure",
     get title() {
       return t("command.configure")

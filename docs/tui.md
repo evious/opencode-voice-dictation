@@ -9,19 +9,21 @@ Nemotron Streaming on macOS.**
 
 | Command | Shortcut | Action |
 |---|---|---|
-| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `d`) or `Ctrl+Shift+Space` | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
+| `/dictado` (`/dictate`) | `<leader>d` (`Ctrl+X`, then `D`), `Ctrl+Space` or `F8` | Windows: Win+H, whisper.cpp or Nemotron. Linux: whisper.cpp or Nemotron. |
 | `/leer` (`/read`) | `<leader>v` (`Ctrl+X`, then `v`) | Reads the last response. If it is already reading, stops it. |
 | `/pausar` (`/pause`, `/pausa`) | `<leader>p` (`Ctrl+X`, then `p`) | Pauses or resumes reading. |
 | `/ajustes-voz` (`/voice-settings`) | — | TUI settings menu. |
 
 They also appear in the command palette (`Ctrl+P`) and in the keyboard-shortcut
-help. The direct dictation shortcut is `Ctrl+Shift+Space`; change it in
-`cli.json` with the command id `voice-dictation.tui.dictate-direct`:
+help. `Ctrl+Space` and `F8` both start and stop dictation. On Linux/WSL, if the
+terminal or input method captures `Ctrl+Space`, use `F8` or `<leader>d`. Change
+the binding in `cli.json` with the command id
+`voice-dictation.tui.dictate-direct`:
 
 ```json
 {
   "keybinds": {
-    "voice-dictation.tui.dictate-direct": "ctrl+shift+space"
+    "voice-dictation.tui.dictate-direct": "f8"
   }
 }
 ```
@@ -92,6 +94,24 @@ Français in **Settings → Voice dictation → Interface language** in Desktop,
 TUI uses it the next time you open `/ajustes-voz` (and vice versa). The
 `🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too. The Edge voice list
 follows the separate **reading language**.
+
+## Custom vocabulary
+
+Custom vocabulary is a Whisper feature; Nemotron does not use it yet.
+
+1. Open `/ajustes-voz` (`/voice-settings`).
+2. Choose **Global terms** or **Project terms**.
+3. Paste a comma-separated list: function names, flags, paths and product names.
+
+- **Global terms** apply everywhere.
+- **Project terms** are stored for the current workspace directory and are added
+  after the global terms.
+- The TUI sends the combined list to whisper.cpp as its initial prompt.
+- Keep it short: the plugin caps it at 60 terms / 900 characters. It is a hint,
+  not a guarantee, so review the transcript before sending.
+
+The entries only appear when the dictation engine is whisper.cpp; with Nemotron
+they are hidden.
 
 ## First run
 
