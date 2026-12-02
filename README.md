@@ -704,6 +704,13 @@ Guides:
 - whisper.cpp (native Windows and Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
 - Nemotron Streaming (local): [`docs/nemotron.md`](docs/nemotron.md).
 
+## Feedback
+
+Testing feedback, language pairs and feature ideas are welcome in
+[the pinned beta thread](https://github.com/evious/opencode-voice-dictation/issues/3).
+For reproducible bugs, use the **Bug report** template; for ideas, use the
+**Feature request** template.
+
 `npm run typecheck` validates the types, `npm run build` generates the CJS
 bundle, and `npm test` runs the text, Windows TUI, Linux TUI, Nemotron, and smoke
 tests (`test/smoke.cjs`): it simulates the app host, a fake `powershell.exe`, the
@@ -723,6 +730,7 @@ npm publish
 git push --tags
 ```
 
-The release workflow publishes to npm when a `v*` tag is pushed. It checks that
-the tag matches `package.json`. Configure the `NPM_TOKEN` secret in GitHub, or
-use Trusted Publishing with OIDC.
+The release workflow creates the GitHub release when a `v*` tag is pushed. It
+checks that the tag matches `package.json`, publishes to npm when `NPM_TOKEN` is
+configured and the version is not already published, and skips both steps
+cleanly otherwise.

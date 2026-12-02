@@ -1,0 +1,94 @@
+name: Bug report
+description: Something broke or behaved differently than expected.
+title: "[Bug]: "
+labels: ["bug", "needs-info"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Please do not paste API keys, tokens, passwords,
+        private file paths or sensitive audio/transcripts. Redact anything
+        private before posting.
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: Windows 11, Ubuntu 24.04, macOS 15, WSL...
+    validations:
+      required: true
+  - type: input
+    id: opencode
+    attributes:
+      label: OpenCode version
+      placeholder: 2.4.3
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin version
+      placeholder: 0.24.3
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Dictation or read-aloud engine
+      options:
+        - Windows Voice Typing (Win+H)
+        - System.Speech
+        - whisper.cpp
+        - WhisperX
+        - Nemotron Streaming
+        - Edge read-aloud
+        - System read-aloud
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: base-q5_1, large-v3-turbo, q5_k_m...
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: es, en, ru, zh, fr, auto...
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Redact private data before pasting.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I updated to the latest version and restarted OpenCode.
+          required: true
+        - label: I removed API keys, tokens, private paths and sensitive audio.
+          required: true
