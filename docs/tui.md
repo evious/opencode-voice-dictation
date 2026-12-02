@@ -45,18 +45,19 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 
 `/ajustes-voz` opens a menu with the options the TUI uses:
 
-- **Interface language** (`es`, `en`, `pt`), shared with Desktop
+- **Interface language** (`es`, `en`, `pt`, `ru`, `zh`, `fr`), shared with Desktop
 - **Dictation engine** (Windows: `winh`, `whispercpp`, `nemotron`; Linux: `whispercpp`, `nemotron`)
 - **Microphone** (Windows local engines)
 - **Model** (`base-q5_1`, `small-q5_1`, `medium-q5_0`, `large-v3-turbo-q5_0`)
 - **Nemotron model** (`q8_0`, `q5_k_m`, `q4_k_m`)
-- **Language** (`auto`, `es`, `en`, `pt`)
+- **Language** (Automatic or any language the selected engine supports: whisper.cpp has 99, Nemotron has 32)
 - **Threads** (Automatic or 2–16)
 - **Streaming chunk** (240/480/1120 ms)
 - **Maximum duration** (30/60/120/300 s)
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
 - **Read-aloud engine** (`edge`, `system`)
-- **Voice** (Edge voice list for the interface language)
+- **Reading language** (Automatic or any base code)
+- **Voice** (Edge voice list for the reading language)
 - **Rate** (0.8×, 1×, 1.2×, 1.5×)
 - **Skip code** (yes/no)
 - **Check** whisper.cpp/Nemotron/ffmpeg
@@ -67,8 +68,8 @@ On Windows, choosing `whisper.cpp` or `Nemotron Streaming (local)` shows the
 local model, language, duration, insertion, microphone, and engine installation
 options. With Win+H those local options are hidden.
 
-The Edge voice list follows the interface language and selects a matching voice
-automatically.
+The Edge voice list follows the reading language and selects a matching voice
+automatically. Automatic resolves to the interface language in the TUI.
 
 Values are saved in the TUI's durable storage. The first time they come from
 `opencode.jsonc`; after that the menu selection wins. “Reset” applies the
@@ -76,11 +77,11 @@ current JSON options again. TUI dictation and read-aloud settings are
 independent from OpenCode Desktop.
 
 The **interface language** is the exception: it is stored on the server and
-shared by Desktop and TUI. If you switch to English or Português in
-**Settings → Voice dictation → Interface language** in Desktop, the TUI uses it
-the next time you open `/ajustes-voz` (and vice versa). The
+shared by Desktop and TUI. If you switch to English, Português, Русский, 中文 or
+Français in **Settings → Voice dictation → Interface language** in Desktop, the
+TUI uses it the next time you open `/ajustes-voz` (and vice versa). The
 `🎤 Dictate │ 🔊 Read │ ⏸ Pause` buttons are translated too. The Edge voice list
-also follows this language and selects a matching voice automatically.
+follows the separate **reading language**.
 
 ## First run
 
@@ -267,14 +268,15 @@ them with `/ajustes-voz`:
 | Option | Default | What it does |
 |---|---|---|
 | `model` | `base-q5_1` | whisper.cpp model (`base-q5_1`, `small-q5_1`, `medium-q5_0`, or `large-v3-turbo-q5_0`). Larger models are more accurate but slower on CPU. |
-| `language` | `auto` | Transcription language (`auto`, `es`, `en`, `pt`). |
+| `language` | `auto` | Transcription language. Any base code the engine supports (`es`, `en`, `ru`, `zh`, `fr`, …); `auto` follows the interface language. |
 | `maxSeconds` | 60 | Recording limit (5–300). |
 | `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |
 | `engine` | `edge` | `edge` or `system` for read-aloud. |
-| `voice` | `es-ES-XimenaNeural` | Edge voice. |
+| `voice` | empty | Edge voice. Empty picks a voice for `readLanguage`. |
 | `rate` | 1 | Read-aloud rate. |
 | `skipCode` | true | Skips code blocks when reading. |
-| `locale` | `auto` | Interface language when set to Automatic (`auto`, `es`, `en`, `pt`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
+| `locale` | `auto` | Interface language (`auto`, `es`, `en`, `pt`, `ru`, `zh`, `fr`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
+| `readLanguage` | `auto` | Language used to choose the reading voice. `auto` follows the interface language in the TUI. |
 | `dictation` | `winh` | Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or `nemotron`. |
 | `micDevice` | empty | Windows only. DirectShow microphone name; empty uses the first device. |
 | `threads` | 0 | whisper.cpp threads. `0` uses about 80% of the available CPUs (max 16); override with 2–16. |

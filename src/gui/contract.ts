@@ -19,6 +19,7 @@ export const Dictation = Ipc.define({
       input: Schema.Struct({
         locale: Schema.String,
         minConfidence: Schema.Number,
+        auto: Schema.optional(Schema.Boolean),
       }),
     },
     stop: {},

@@ -123,7 +123,11 @@ const mocks = {
   "./tui/insert.js": {
     insertIntoPrompt: async () => state.insertResult,
   },
-  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
+  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts"), (name) => {
+    if (name === "./locales" || name === "./locales.js") return loadTs(join(root, "src", "tui", "locales.ts"))
+    return require(name)
+  }),
+  "./languages.js": loadTs(join(root, "src", "languages.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
@@ -459,22 +463,24 @@ async function run() {
     cleanup()
   })
 
-  await test("changing the interface language selects a matching voice", async () => {
+  await test("changing the reading language selects a matching voice", async () => {
     const h = makeContext()
     const cleanup = definition.setup(h.context)
-    state.selectQueue = ["locale", "pt", "done"]
+    state.selectQueue = ["readLanguage", "pt", "done"]
 
     await command(h.layers, "settings").run()
 
-    if (state.storageSettings.locale !== "pt") throw new Error(`locale ${state.storageSettings.locale}`)
+    if (state.storageSettings.readLanguage !== "pt") {
+      throw new Error(`readLanguage ${state.storageSettings.readLanguage}`)
+    }
     if (state.storageSettings.voice !== "pt-BR-FranciscaNeural") {
       throw new Error(`voice ${state.storageSettings.voice}`)
     }
     cleanup()
   })
 
-  await test("voice menu only lists the interface language", async () => {
-    const h = makeContext({ locale: "en" })
+  await test("voice menu only lists the reading language", async () => {
+    const h = makeContext({ readLanguage: "en" })
     const cleanup = definition.setup(h.context)
     state.selectQueue = ["voice", "en-US-GuyNeural", "done"]
 
@@ -500,6 +506,10 @@ async function run() {
     if (tuiTranslate("en", "Lectura detenida.") !== "Reading stopped.") throw new Error("en missing")
     if (tuiTranslate("pt", "Lectura detenida.") !== "Leitura interrompida.") throw new Error("pt missing")
     if (tuiTranslate("en", "Error: {error}", { error: "x" }) !== "Error: x") throw new Error("params")
+    if (tuiTranslate("ru", "Lectura detenida.") !== "Чтение остановлено.") throw new Error("ru missing")
+    if (tuiTranslate("zh", "Lectura detenida.") !== "朗读已停止。") throw new Error("zh missing")
+    if (tuiTranslate("fr", "Lectura detenida.") !== "Lecture arrêtée.") throw new Error("fr missing")
+    if (tuiTranslate("ru-RU", "Lectura detenida.") !== "Чтение остановлено.") throw new Error("regional tag")
   })
 
   await test("falls back to the system voice when Edge playback fails", async () => {

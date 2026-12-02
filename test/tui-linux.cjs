@@ -149,7 +149,11 @@ const mocks = {
       return state.insertResult
     },
   },
-  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts")),
+  "./tui/i18n.js": loadTs(join(root, "src", "tui", "i18n.ts"), (name) => {
+    if (name === "./locales" || name === "./locales.js") return loadTs(join(root, "src", "tui", "locales.ts"))
+    return require(name)
+  }),
+  "./languages.js": loadTs(join(root, "src", "languages.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
@@ -682,7 +686,7 @@ async function run() {
     if (state.storageSettings.voice !== "es-MX-DaliaNeural") throw new Error(`voice ${state.storageSettings.voice}`)
     if (state.storageSettings.rate !== 1.2) throw new Error(`rate ${state.storageSettings.rate}`)
     if (state.storageSettings.skipCode !== false) throw new Error(`skipCode ${state.storageSettings.skipCode}`)
-    if (state.voiceCalls !== 1) throw new Error(`voice calls ${state.voiceCalls}`)
+    if (state.voiceCalls !== 2) throw new Error(`voice calls ${state.voiceCalls}`)
     cleanup()
   })
 

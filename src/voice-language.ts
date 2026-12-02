@@ -9,15 +9,23 @@ export function resolveVoiceLanguage(locale: string | undefined, fallback: strin
   return base && base.length > 0 ? base : "es"
 }
 
+/** Whether a voice locale (`ru-RU`) belongs to the requested base language (`ru`). */
+export function matchesLanguage(locale: string | undefined, language: string): boolean {
+  const base = language.toLowerCase()
+  if (!base) return true
+  const value = locale?.replace(/_/g, "-").toLowerCase()
+  return value === base || (value?.startsWith(`${base}-`) ?? false)
+}
+
 /** Returns the voices for `language`, or every voice when that language has none. */
 export function voicesForLanguage<T extends LanguageVoice>(voices: readonly T[], language: string): T[] {
-  const base = language.toLowerCase()
-  const matching = voices.filter((voice) => {
-    const value = voice.locale?.toLowerCase()
-    return value === base || value?.startsWith(`${base}-`)
-  })
-
+  const matching = voices.filter((voice) => matchesLanguage(voice.locale, language))
   return matching.length > 0 ? matching : [...voices]
+}
+
+/** Returns only the voices for `language`; empty when the system has none. */
+export function onlyVoicesForLanguage<T extends LanguageVoice>(voices: readonly T[], language: string): T[] {
+  return voices.filter((voice) => matchesLanguage(voice.locale, language))
 }
 
 /** Returns the first voice for `language`, or undefined when there is none. */
@@ -25,9 +33,5 @@ export function firstVoiceForLanguage<T extends LanguageVoice>(
   voices: readonly T[],
   language: string,
 ): T | undefined {
-  const base = language.toLowerCase()
-  return voices.find((voice) => {
-    const value = voice.locale?.toLowerCase()
-    return value === base || value?.startsWith(`${base}-`)
-  })
+  return voices.find((voice) => matchesLanguage(voice.locale, language))
 }

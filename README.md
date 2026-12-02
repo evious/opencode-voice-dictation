@@ -24,8 +24,11 @@ and the TUI:
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
   the clipboard to insert dictation when there is no prompt API.
-- **Natural speech**: Edge neural voices in Spanish, English, and Portuguese, with
+- **Natural speech**: Edge neural voices in every language Microsoft offers, with
   fallback to system voices when there is no internet.
+- **Multilingual**: dictation with whisper.cpp and WhisperX covers 99 languages,
+  Nemotron covers its 32 production locales, and Edge covers all its voices. The
+  default is Automatic, which follows OpenCode's language.
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
   GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
 - **Windows, Linux and macOS**: the app declares `os: ["windows", "linux",
@@ -35,6 +38,18 @@ and the TUI:
 > **First run:** after installing, open **Settings → Voice dictation** to choose
 > the engine and download whisper.cpp/ffmpeg if needed. On Windows, Win+H works
 > without downloading anything. In the TUI, use `/ajustes-voz`.
+
+## Languages
+
+- **Interface**: Español, English, Português, Русский, 中文 (simplified) and
+  Français. Automatic follows OpenCode.
+- **Dictation**: whisper.cpp and WhisperX accept Whisper's 99 languages;
+  Nemotron accepts its 32 production locales; System.Speech lists the
+  recognizers installed in Windows; Win+H follows the Windows language.
+- **Read aloud**: every voice Edge offers, filtered by the reading language.
+  System voices depend on what the OS has installed.
+- The language of reading and the language of dictation are separate settings,
+  so you can read in one language and dictate in another.
 
 ## Quick install
 
@@ -145,6 +160,7 @@ Options in `opencode.jsonc`:
       "insert": "auto",
       "engine": "edge",
       "locale": "auto",
+      "readLanguage": "auto",
       "dictation": "winh",
       "micDevice": "",
       "threads": 0,
@@ -160,8 +176,14 @@ Options in `opencode.jsonc`:
 - `engine`: `edge` or `system` (forces the local voice).
 - `maxSeconds`: recording limit (5–300).
 - `voice`, `rate`, `skipCode`: same as in the GUI.
-- `locale`: initial interface language (`auto`, `es`, `en`, `pt`). The value
-  chosen in `/ajustes-voz` or in Desktop is shared and takes precedence.
+- `locale`: initial interface language (`auto`, `es`, `en`, `pt`, `ru`, `zh`,
+  `fr`). The value chosen in `/ajustes-voz` or in Desktop is shared and takes
+  precedence.
+- `language`: dictation language. `auto` follows the interface language in the
+  TUI. Accepts any base code the selected engine supports (`es`, `en`, `ru`,
+  `zh`, `fr`, …).
+- `readLanguage`: language used to choose the reading voice. `auto` follows the
+  interface language in the TUI.
 - `dictation`: Windows: `winh`, `whispercpp` or `nemotron`; Linux: `whispercpp` or
   `nemotron`.
 - `micDevice`: Windows only. DirectShow microphone name; empty selects the first
@@ -373,28 +395,28 @@ on the roadmap will only require an API key.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Interface language | Automatic | Español, English, or Português. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
+| Interface language | Automatic | Español, English, Português, Русский, 中文, or Français. The same language in Desktop and TUI. Automatic follows OpenCode's language in Desktop; in the TUI it uses `locale` (Spanish by default). |
 | Microphone | Automatic | Input device used for dictation. Refresh after connecting a new microphone. |
 | Microphone level | — | Tests the selected microphone and shows its input level. |
 | Dictation engine | Platform default | On Windows: Win+H, `System.Speech`, `Local WhisperX (WSL)`, native `whisper.cpp`, or `Nemotron Streaming (local)`. On Linux: `whisper.cpp` or Nemotron. On macOS: Nemotron. |
 | Test Win+H | — | Windows only. Sends the shortcut and checks that Windows opens its dictation bar. |
-| Language | `es-ES` | `System.Speech` only. A recognizer installed in Windows. If the exact one does not exist, it uses the same base language. |
+| Language | Automatic | `System.Speech` only. Automatic prefers the OpenCode language and falls back to any installed recognizer. Manual picks a recognizer installed in Windows. |
 | Minimum confidence | 0.4 | `System.Speech` only. Discards results with lower confidence. |
 | Space before text | Yes | `System.Speech` only. Separates the dictation from what is already written. |
 | Focus the prompt when done | Yes | `System.Speech` only. Moves the cursor to the prompt after each phrase. |
 | Test microphone | — | `System.Speech` only. Lists installed languages and checks the microphone. |
 | Environment Python | WhisperX venv path | WhisperX only. Python from the venv that has `whisperx`. |
 | Model (WhisperX) | `large-v3-turbo` | WhisperX only. `large-v3` or `medium` if you need something else. |
-| Language (WhisperX) | Automatic | WhisperX only. Auto-detect or `es`, `en`, `pt`. |
+| Language (WhisperX) | Automatic | WhisperX only. Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
 | Check WhisperX | — | Starts the worker and validates the GPU/model. |
 | Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB), `small-q5_1` (180 MB), `medium-q5_0` (514 MB), or `large-v3-turbo-q5_0` (547 MB). Larger models are more accurate but slower on CPU. |
-| Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or `es`, `en`, `pt`. |
+| Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
 | Threads (whisper.cpp) | Automatic | Windows/Linux. Automatic uses about 80% of the available CPUs (max 16). Override with 2, 4, 8, 12, 16, etc. More threads are not always faster. |
 | ffmpeg | — | Windows/Linux/macOS. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
 | Nemotron model | `Q5_K_M` | `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
-| Nemotron language | Automatic | `auto`, `es`, `en`, `pt`. |
+| Nemotron language | Automatic | The 32 locales Nemotron 3.5 supports out of the box, including `ru-RU`, `zh-CN` and `fr-FR`. Automatic detects the language. |
 | Nemotron streaming chunk | 240 ms | 240, 480 or 1120 ms. Smaller is faster; larger can be more accurate. |
 | Download Nemotron | — | Downloads the GGUF model to the plugin's local data folder. |
 | Check Nemotron | — | Checks the local runtime and model. |
@@ -409,7 +431,8 @@ verified against the published SHA-256 checksum.
 | Setting | Default | What it does |
 |---|---|---|
 | Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. |
-| Voice | Ximena (es-ES) | Edge voices in Spanish, English, and Portuguese. The list follows the interface language and selects a voice in that language automatically. |
+| Reading language | Automatic | Language used to choose the voice. Automatic follows OpenCode. Edge lists every voice installed for that language. |
+| Voice | Automatic | Edge voices in every language Microsoft offers. The list follows the reading language and selects a matching voice automatically. |
 | Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
 | Skip code blocks | Yes | Reads only prose; skips code, paths, and commands. |
 | Test voice | — | Reads a short sentence with the current configuration. |
@@ -421,8 +444,8 @@ plugin automatically uses the system voice.
 Read-aloud cleans Markdown before speaking: it removes fences, backticks, bold
 markers, headings, and bullets, and turns `[text](url)` into `text`. It splits
 the text into sentences so it can stop quickly. The Edge voice list follows the
-interface language: English shows English voices, Português shows Portuguese
-voices, and so on.
+reading language: Русский shows Russian voices, 中文 shows Chinese voices,
+Français shows French voices, and so on.
 
 Pause uses `speechSynthesis.pause()` / `resume()`. With the PowerShell fallback
 engine (SAPI) there is no real pause: the menu only shows **Read again** and
@@ -588,8 +611,10 @@ src/
 ├── nemotron/
 │   └── server.ts            Nemotron GGUF download, batch and streaming sessions
 ├── tui.ts                   ./tui entry: commands and platform dispatch
+├── languages.ts             Shared speech catalog and interface locales
 ├── tui/
-│   ├── i18n.ts              TUI catalog: Spanish, English, Portuguese
+│   ├── i18n.ts              TUI catalog: Spanish, English, Portuguese, Russian, Chinese, French
+│   ├── locales.ts           Russian, Chinese and French TUI copy
 │   ├── player.ts            WinRT playback (Windows)
 │   ├── insert.ts            Insertion: appendPrompt/clipboard/xdotool/SendKeys
 │   ├── status.tsx           Dictate/Read/Pause buttons above the composer
@@ -600,7 +625,8 @@ src/
 │       └── dictation.ts     ffmpeg/DirectShow recording and microphone list
 ├── gui.tsx                  ./gui-experimental entry
 └── gui/
-    ├── definition.ts        os, stores, i18n es/en/pt
+    ├── definition.ts        os, stores, i18n es/en/pt/ru/zh/fr
+    ├── locales.ts           Russian, Chinese and French desktop copy
     ├── i18n.ts              Plugin catalog translator and forced locale
     ├── contract.ts          Ipc: dictation and read-aloud
     ├── window.tsx           Pills, commands, and text insertion

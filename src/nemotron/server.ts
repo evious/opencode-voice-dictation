@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { Readable, Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import type { Session, Stream, TranscribeModel } from "transcribe-cpp"
+import { baseLanguage, NEMOTRON_LOCALES, preferredLocale } from "../languages.js"
 import { detectFfmpeg } from "../whispercpp/server.js"
 
 const MODEL_BASE = "https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/resolve/main"
@@ -91,21 +92,34 @@ export function listNemotronModels(): NemotronModelInfo[] {
   })
 }
 
-function language(language: string | undefined): string | undefined {
-  switch (language) {
-    case "es":
-      return "es-ES"
-    case "en":
-      return "en-US"
-    case "pt":
-      return "pt-BR"
-    case "auto":
-    case "":
-    case undefined:
-      return undefined
-    default:
-      return language
+/**
+ * Nemotron takes a locale (`ru-RU`) instead of a base code (`ru`). The exact
+ * list comes from the loaded model, so a language the model does not ship is
+ * reported instead of being silently transcribed with the wrong language.
+ *
+ * `auto` omits the hint: the runtime rejects the literal string "auto".
+ */
+export function resolveNemotronLanguage(
+  value: string | undefined,
+  supported: readonly string[] = NEMOTRON_LOCALES,
+): string | undefined {
+  if (!value || value === "auto") return undefined
+
+  const pool = supported.length > 0 ? supported : NEMOTRON_LOCALES
+  const exact = pool.find((code) => code.toLowerCase() === value.toLowerCase())
+  if (exact) return exact
+
+  const base = baseLanguage(value)
+  const preferred = preferredLocale(base)
+  if (preferred) {
+    const match = pool.find((code) => code.toLowerCase() === preferred.toLowerCase())
+    if (match) return match
   }
+
+  const match = pool.find((code) => baseLanguage(code) === base)
+  if (match) return match
+
+  throw new Error(`Nemotron does not support the language "${value}".`)
 }
 
 function errorText(cause: unknown): string {
@@ -289,6 +303,11 @@ export class NemotronEngine {
     }
   }
 
+  /** Locales reported by the model already loaded in this process. */
+  loadedLanguages(): string[] {
+    return this.loaded?.model.capabilities.languages ?? []
+  }
+
   async install(model: string): Promise<{ ok: boolean; model: string; error: string }> {
     const key = modelKey(model)
     if (progress.active) {
@@ -324,7 +343,7 @@ export class NemotronEngine {
     const model = await this.model(input.model)
     const pcm = await toPcm(input.audio, input.mime)
     const result = await model.transcribe(pcm, {
-      language: language(input.language),
+      language: resolveNemotronLanguage(input.language, model.capabilities.languages),
       timestamps: "none",
     })
 
@@ -337,7 +356,7 @@ export class NemotronEngine {
     const session = model.createSession()
     try {
       const stream = await session.stream({
-        language: language(input.language),
+        language: resolveNemotronLanguage(input.language, model.capabilities.languages),
         commitPolicy: "stable_prefix",
       })
       const id = randomUUID()

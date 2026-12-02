@@ -1,3 +1,5 @@
+import { fr, ru, zh } from "./locales"
+
 type Params = Record<string, string | number>
 
 const en: Record<string, string> = {
@@ -99,6 +101,7 @@ const en: Record<string, string> = {
   "sí": "yes",
   "no": "no",
   "Modelo whisper.cpp": "whisper.cpp model",
+  "57 MB · recomendado": "57 MB · recommended",
   "180 MB · más preciso": "180 MB · more accurate",
   "514 MB · más preciso": "514 MB · more accurate",
   "547 MB · máxima precisión": "547 MB · highest accuracy",
@@ -141,6 +144,7 @@ const en: Record<string, string> = {
   "Motor/modelo: instalado": "Engine/model: installed",
   "Motor/modelo: no instalado": "Engine/model: not installed",
   "Idioma de la interfaz": "Interface language",
+  "Idioma de lectura": "Reading language",
   "Dictar por voz": "Dictate by voice",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Records from the microphone and transcribes with whisper.cpp.",
@@ -285,6 +289,7 @@ const pt: Record<string, string> = {
   "sí": "sim",
   "no": "não",
   "Modelo whisper.cpp": "Modelo whisper.cpp",
+  "57 MB · recomendado": "57 MB · recomendado",
   "180 MB · más preciso": "180 MB · mais preciso",
   "514 MB · más preciso": "514 MB · mais preciso",
   "547 MB · máxima precisión": "547 MB · precisão máxima",
@@ -327,6 +332,7 @@ const pt: Record<string, string> = {
   "Motor/modelo: instalado": "Motor/modelo: instalado",
   "Motor/modelo: no instalado": "Motor/modelo: não instalado",
   "Idioma de la interfaz": "Idioma da interface",
+  "Idioma de lectura": "Idioma de leitura",
   "Dictar por voz": "Ditar por voz",
   "Graba con el micrófono y transcribe con whisper.cpp.":
     "Grava do microfone e transcreve com whisper.cpp.",
@@ -378,8 +384,12 @@ function format(template: string, params?: Params): string {
   })
 }
 
+const tables: Record<string, Record<string, string>> = { en, pt, ru, zh, fr }
+
 export function tuiTranslate(locale: string, source: string, params?: Params): string {
-  if (!locale || locale === "es") return format(source, params)
-  const table = locale === "pt" ? pt : en
-  return format(table[source] ?? source, params)
+  const base = (locale || "es").replace(/_/g, "-").split("-")[0]?.toLowerCase() ?? "es"
+  if (!base || base === "es") return format(source, params)
+
+  const table = tables[base] ?? en
+  return format(table[source] ?? en[source] ?? source, params)
 }

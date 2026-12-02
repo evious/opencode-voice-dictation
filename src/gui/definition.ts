@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Plugin, Store } from "@opencode/plugin/gui"
+import { fr, ru, zh } from "./locales"
 
 /**
  * Declarations read by the desktop app before either setup runs.
@@ -21,7 +22,7 @@ export const definition = Plugin.define({
         autoFocus: Schema.Boolean,
       }),
       {
-        locale: "es-ES",
+        locale: "auto",
         uiLocale: "auto",
         minConfidence: 0.4,
         trailingSpace: true,
@@ -60,10 +61,12 @@ export const definition = Plugin.define({
       Schema.Struct({
         engine: Schema.String,
         voice: Schema.String,
+        language: Schema.String,
       }),
       {
         engine: "edge",
-        voice: "es-ES-XimenaNeural",
+        voice: "",
+        language: "auto",
       },
     ),
     whisper: Store.global(
@@ -269,6 +272,11 @@ export const definition = Plugin.define({
       "read.error": "The last message could not be read.",
       "read.noVoices": "The system has no voices installed for reading.",
       "speech.section": "Read aloud",
+      "speech.language": "Reading language",
+      "speech.language.description": "Language used to choose the voice. Automatic follows OpenCode.",
+      "speech.language.missing": "No voice is installed for {language}.",
+      "common.automatic": "Automatic",
+      "common.automaticWith": "Automatic ({language})",
       "speech.engine": "Voice engine",
       "speech.engine.description": "Edge neural sounds much more natural but needs internet. System uses the installed system voices, offline.",
       "speech.engine.edge": "Edge neural (online)",
@@ -455,6 +463,11 @@ export const definition = Plugin.define({
       "read.error": "No se pudo leer el último mensaje.",
       "read.noVoices": "El sistema no tiene voces instaladas para la lectura.",
       "speech.section": "Lectura en voz alta",
+      "speech.language": "Idioma de lectura",
+      "speech.language.description": "Idioma usado para elegir la voz. Automático sigue el de OpenCode.",
+      "speech.language.missing": "No hay ninguna voz instalada para {language}.",
+      "common.automatic": "Automático",
+      "common.automaticWith": "Automático ({language})",
       "speech.engine": "Motor de voz",
       "speech.engine.description": "Edge neuronal suena mucho más natural pero necesita internet. Sistema usa las voces instaladas del equipo, sin conexión.",
       "speech.engine.edge": "Edge neuronal (online)",
@@ -641,6 +654,11 @@ export const definition = Plugin.define({
       "read.error": "Não foi possível ler a última mensagem.",
       "read.noVoices": "O sistema não tem vozes instaladas para leitura.",
       "speech.section": "Leitura em voz alta",
+      "speech.language": "Idioma de leitura",
+      "speech.language.description": "Idioma usado para escolher a voz. Automático segue o OpenCode.",
+      "speech.language.missing": "Não há nenhuma voz instalada para {language}.",
+      "common.automatic": "Automático",
+      "common.automaticWith": "Automático ({language})",
       "speech.engine": "Motor de voz",
       "speech.engine.description": "Edge neural soa muito mais natural, mas precisa de internet. Sistema usa as vozes instaladas no computador, offline.",
       "speech.engine.edge": "Edge neural (online)",
@@ -662,5 +680,13 @@ export const definition = Plugin.define({
       "speech.preview.description": "Lê uma frase curta com a voz e a velocidade atuais.",
       "speech.preview.text": "Olá, este é um teste de leitura.",
     },
+    ru,
+    zh,
+    fr,
+    // The host may resolve a regional tag before reading the catalog.
+    "ru-RU": ru,
+    "zh-CN": zh,
+    "zh-TW": zh,
+    "fr-FR": fr,
   },
 })

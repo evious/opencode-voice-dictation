@@ -186,7 +186,7 @@ whisper-server (persistent process)
 |---|---|---|
 | Dictation engine | `whisper.cpp` on Linux; optional on Windows | Native CPU engine. |
 | Model | `base-q5_1` | `base-q5_1` (57 MB), `small-q5_1` (~180 MB), `medium-q5_0` (~514 MB), or `large-v3-turbo-q5_0` (~547 MB). |
-| Language | Automatic | Auto-detect or `es`, `en`, `pt`. |
+| Language | Automatic | Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
 | Threads | Automatic | About 80% of the available CPUs, capped at 16. Override with 2–16 if needed. More threads are not always faster. |
 | ffmpeg | — | Checks whether it is installed and offers **Install ffmpeg**. It is required. |
 | Download engine | — | Downloads the binary and the selected model. |

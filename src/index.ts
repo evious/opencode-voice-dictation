@@ -1,6 +1,12 @@
 import { Plugin } from "@opencode/plugin"
 import { listEdgeVoices, synthesizeEdge } from "./edge.js"
 import {
+  baseLanguage,
+  NEMOTRON_LANGUAGES,
+  SPEECH_LANGUAGES,
+  uiLocale,
+} from "./languages.js"
+import {
   cancelNemotronInstall,
   listNemotronModels,
   NemotronEngine,
@@ -32,15 +38,14 @@ export default Plugin.define({
     const whisperCpp = new WhisperCppEngine()
     const nemotron = new NemotronEngine()
     const uiLocaleKey = "ui-locale"
-    const uiLocales = new Set(["auto", "es", "en", "pt"])
 
     const readUiLocale = async () => {
       const value = await ctx.storage.get(uiLocaleKey)
-      return typeof value === "string" && uiLocales.has(value) ? value : "auto"
+      return typeof value === "string" ? uiLocale(value) : "auto"
     }
 
     const writeUiLocale = async (locale: string) => {
-      const next = uiLocales.has(locale) ? locale : "auto"
+      const next = uiLocale(locale)
       await ctx.storage.set(uiLocaleKey, next)
       return { locale: next }
     }
@@ -78,6 +83,18 @@ export default Plugin.define({
                 ? ["nemotron"]
                 : [],
       }),
+      speechLanguages: async (input) => {
+        const { engine } = input as { engine: string }
+        if (engine !== "nemotron") return SPEECH_LANGUAGES
+
+        // The runtime knows the exact set shipped by the loaded GGUF. Until a
+        // model is loaded, fall back to the documented production locales.
+        const loaded = nemotron.loadedLanguages()
+        if (loaded.length === 0) return NEMOTRON_LANGUAGES
+
+        const bases = new Set(loaded.map((locale) => baseLanguage(locale)))
+        return SPEECH_LANGUAGES.filter((language) => bases.has(language.code))
+      },
       edgeVoices: async () => listEdgeVoices(),
       edgeSpeak: async (input) => {
         const { text, voice, rate } = input as { text: string; voice: string; rate: number }

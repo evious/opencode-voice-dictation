@@ -12,9 +12,16 @@ import { playMp3Base64 as playMp3Linux, speakLinux } from "./tui/linux/playback.
 import { createStatusController, type StatusController } from "./tui/status.js"
 import { tuiTranslate } from "./tui/i18n.js"
 import { firstVoiceForLanguage, resolveVoiceLanguage, voicesForLanguage } from "./voice-language.js"
+import {
+  languageLabel,
+  NEMOTRON_LANGUAGES,
+  SPEECH_LANGUAGES,
+  uiLocale,
+  UI_LOCALES,
+} from "./languages.js"
 import { sendVoiceTypingShortcut } from "./win-h.js"
 
-const DEFAULT_VOICE = "es-ES-XimenaNeural"
+const DEFAULT_VOICE = ""
 const DEFAULT_RATE = 1
 const DEFAULT_MODEL = "base-q5_1"
 const DEFAULT_LANGUAGE = "auto"
@@ -30,6 +37,12 @@ const FALLBACK_VOICES: TuiVoice[] = [
   { id: "en-US-GuyNeural", label: "en-US · Guy", locale: "en-US" },
   { id: "pt-BR-FranciscaNeural", label: "pt-BR · Francisca", locale: "pt-BR" },
   { id: "pt-BR-AntonioNeural", label: "pt-BR · Antonio", locale: "pt-BR" },
+  { id: "ru-RU-DmitryNeural", label: "ru-RU · Dmitry", locale: "ru-RU" },
+  { id: "ru-RU-SvetlanaNeural", label: "ru-RU · Svetlana", locale: "ru-RU" },
+  { id: "zh-CN-XiaoxiaoNeural", label: "zh-CN · Xiaoxiao", locale: "zh-CN" },
+  { id: "zh-CN-YunxiNeural", label: "zh-CN · Yunxi", locale: "zh-CN" },
+  { id: "fr-FR-DeniseNeural", label: "fr-FR · Denise", locale: "fr-FR" },
+  { id: "fr-FR-HenriNeural", label: "fr-FR · Henri", locale: "fr-FR" },
 ]
 
 type TuiSettings = {
@@ -42,6 +55,7 @@ type TuiSettings = {
   rate: number
   skipCode: boolean
   locale: string
+  readLanguage: string
   dictation: string
   micDevice: string
   threads: number
@@ -108,9 +122,10 @@ export default Plugin.define({
       voice: optionString("voice", DEFAULT_VOICE),
       rate: Math.max(0.5, Math.min(2, optionNumber("rate", DEFAULT_RATE))),
       skipCode: optionBoolean("skipCode", true),
-      locale: ["auto", "es", "en", "pt"].includes(optionString("locale", "auto"))
+      locale: UI_LOCALES.includes(optionString("locale", "auto") as never)
         ? optionString("locale", "auto")
         : "auto",
+      readLanguage: optionString("readLanguage", "auto"),
       dictation: ["winh", "whispercpp", "nemotron"].includes(
         optionString("dictation", process.platform === "win32" ? "winh" : "whispercpp"),
       )
@@ -133,14 +148,12 @@ export default Plugin.define({
     const rpc = context.client.rpc(VoiceRpc)
     const configRoot = process.env.XDG_CONFIG_HOME || join(homedir(), ".config")
     const cliPath = join(configRoot, "opencode", "cli.json")
-    const baseLocale = ["es", "en", "pt"].includes(optionString("locale", "es"))
-      ? optionString("locale", "es")
-      : "es"
+    const configuredLocale = optionString("locale", "auto")
+    const baseLocale = uiLocale(configuredLocale) === "auto" ? "es" : uiLocale(configuredLocale)
     const tr = (source: string, params?: Record<string, string | number>) =>
       tuiTranslate(settings.locale === "auto" ? baseLocale : settings.locale, source, params)
 
-    const chooseVoiceForLanguage = async (locale: string) => {
-      const language = resolveVoiceLanguage(locale, baseLocale)
+    const chooseVoiceForLanguage = async (language: string) => {
       let list: TuiVoice[] = []
 
       try {
@@ -213,13 +226,12 @@ export default Plugin.define({
     void rpc
       .uiSettings({})
       .then(async (value) => {
-        const locale = (value as { locale: string }).locale
-        if (["auto", "es", "en", "pt"].includes(locale) && locale !== settings.locale) {
+        const shared = uiLocale((value as { locale: string }).locale)
+        if (shared !== settings.locale) {
           await updateSettings((draft) => {
-            draft.locale = locale
+            draft.locale = shared
           })
-          status?.setLocale(locale === "auto" ? baseLocale : locale)
-          await chooseVoiceForLanguage(locale)
+          status?.setLocale(shared === "auto" ? baseLocale : shared)
         }
       })
       .catch(() => {})
@@ -652,6 +664,10 @@ export default Plugin.define({
         }
 
         let edgeFailed = false
+        const readVoice =
+          settings.voice ||
+          firstVoiceForLanguage(FALLBACK_VOICES, resolveVoiceLanguage(settings.readLanguage, baseLocale))?.id ||
+          "en-US-AriaNeural"
         for (const chunk of chunkForSpeech(cleaned, MAX_EDGE_CHUNK)) {
           if (current !== generation) return
 
@@ -659,7 +675,7 @@ export default Plugin.define({
           try {
             const result = (await rpc.edgeSpeak({
               text: chunk,
-              voice: settings.voice,
+              voice: readVoice,
               rate: settings.rate,
             })) as string
             if (typeof result !== "string" || result.length === 0) {
@@ -729,13 +745,12 @@ export default Plugin.define({
       // Pick up a language changed from Desktop before showing the menu.
       try {
         const value = await rpc.uiSettings({})
-        const locale = (value as { locale: string }).locale
-        if (["auto", "es", "en", "pt"].includes(locale) && locale !== settings.locale) {
+        const shared = uiLocale((value as { locale: string }).locale)
+        if (shared !== settings.locale) {
           await updateSettings((draft) => {
-            draft.locale = locale
+            draft.locale = shared
           })
-          status?.setLocale(locale === "auto" ? baseLocale : locale)
-          await chooseVoiceForLanguage(locale)
+          status?.setLocale(shared === "auto" ? baseLocale : shared)
         }
       } catch {}
 
@@ -773,7 +788,7 @@ export default Plugin.define({
             )
           }
           options.push(
-            { title: "Idioma", value: "language", description: settings.language },
+            { title: "Idioma", value: "language", description: settings.language === "auto" ? "Automático" : languageLabel(settings.language) },
             { title: "Duración máxima", value: "maxSeconds", description: `${settings.maxSeconds} s` },
             { title: "Inserción", value: "insert", description: settings.insert },
           )
@@ -793,6 +808,7 @@ export default Plugin.define({
             description: settings.locale === "auto" ? "Automático" : settings.locale,
           },
           { title: "Motor de lectura", value: "engine", description: settings.engine },
+          { title: "Idioma de lectura", value: "readLanguage", description: settings.readLanguage === "auto" ? "Automático" : languageLabel(settings.readLanguage) },
           { title: "Voz", value: "voice", description: settings.voice },
           { title: "Velocidad", value: "rate", description: `${settings.rate}×` },
           { title: "Omitir código", value: "skipCode", description: settings.skipCode ? "sí" : "no" },
@@ -994,20 +1010,45 @@ export default Plugin.define({
         }
 
         if (choice === "language") {
+          const list = nemotronDictation ? NEMOTRON_LANGUAGES : SPEECH_LANGUAGES
           const value = await ui.dialog.select({
             title: "Idioma del dictado",
             current: settings.language,
             options: [
               { title: "Automático", value: "auto" },
-              { title: "Español", value: "es" },
-              { title: "English", value: "en" },
-              { title: "Português", value: "pt" },
+              ...list.map((language) => ({
+                title: language.native,
+                value: language.code,
+                description: language.english,
+              })),
             ],
           })
           if (value) {
             await updateSettings((draft) => {
               draft.language = value
             })
+          }
+          continue
+        }
+
+        if (choice === "readLanguage") {
+          const value = await ui.dialog.select({
+            title: "Idioma de lectura",
+            current: settings.readLanguage,
+            options: [
+              { title: "Automático", value: "auto" },
+              ...SPEECH_LANGUAGES.map((language) => ({
+                title: language.native,
+                value: language.code,
+                description: language.english,
+              })),
+            ],
+          })
+          if (value) {
+            await updateSettings((draft) => {
+              draft.readLanguage = value
+            })
+            await chooseVoiceForLanguage(resolveVoiceLanguage(value, baseLocale))
           }
           continue
         }
@@ -1082,6 +1123,9 @@ export default Plugin.define({
               { title: "Español", value: "es" },
               { title: "English", value: "en" },
               { title: "Português", value: "pt" },
+              { title: "Русский", value: "ru" },
+              { title: "中文", value: "zh" },
+              { title: "Français", value: "fr" },
             ],
           })
           if (value) {
@@ -1094,7 +1138,6 @@ export default Plugin.define({
             } catch {
               toast("No se pudo guardar el idioma compartido.", "warning")
             }
-            await chooseVoiceForLanguage(value)
           }
           continue
         }
@@ -1128,7 +1171,7 @@ export default Plugin.define({
 
           if (voices.length === 0) voices = FALLBACK_VOICES
 
-          const language = resolveVoiceLanguage(settings.locale, baseLocale)
+          const language = resolveVoiceLanguage(settings.readLanguage, baseLocale)
           const current = voices.find((voice) => voice.id === settings.voice)
           voices = voicesForLanguage(voices, language)
           if (current && !voices.some((voice) => voice.id === current.id)) {
@@ -1304,6 +1347,7 @@ export default Plugin.define({
       pause: togglePause,
     })
     status.setLocale(settings.locale === "auto" ? baseLocale : settings.locale)
+    void chooseVoiceForLanguage(resolveVoiceLanguage(settings.readLanguage, baseLocale)).catch(() => {})
 
     context.keymap.layer(() => ({
       mode: "global",

@@ -16,8 +16,11 @@ offline.
 | `Q5_K_M` | 560 MB | Balanced default |
 | `Q4_K_M` | 496 MB | Smallest and fastest |
 
-The model supports Spanish (`es-ES`), English (`en-US`), Portuguese (`pt-BR`)
-and `auto` language detection.
+The model transcribes 32 language-locales out of the box, including Spanish
+(`es-ES`), English (`en-US`), Portuguese (`pt-BR`), Russian (`ru-RU`), Chinese
+(`zh-CN`) and French (`fr-FR`). Automatic language detection omits the language
+hint; the runtime rejects the literal string `auto`. The plugin asks the loaded
+model for its exact language list, so the selector only shows supported locales.
 
 ## Requirements
 

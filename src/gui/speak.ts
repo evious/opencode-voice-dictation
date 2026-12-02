@@ -2,7 +2,7 @@ import { createSignal } from "solid-js"
 import type { IpcClient, SetupContext } from "@opencode/plugin/gui"
 import { VoiceRpc } from "../rpc"
 import { cleanForSpeech, chunkForSpeech } from "../speech-text"
-import { firstVoiceForLanguage } from "../voice-language"
+import { firstVoiceForLanguage, resolveVoiceLanguage } from "../voice-language"
 import { Speech } from "./contract"
 import type { definition } from "./definition"
 
@@ -73,14 +73,16 @@ export function createSpeaker(
     const available = synth()?.getVoices() ?? []
     if (available.length === 0) return undefined
 
+    const base = resolveVoiceLanguage(tts.value.language, ctx.locale.locale())
+    const matching = available.filter((voice) => voice.lang.toLowerCase().startsWith(base))
+
     const wanted = prefs.value.voiceURI
     if (wanted) {
       const chosen = available.find((voice) => voice.voiceURI === wanted)
-      if (chosen) return chosen
+      if (chosen && (matching.length === 0 || matching.includes(chosen))) return chosen
     }
 
-    const base = ctx.locale.locale().split("-")[0]?.toLowerCase() ?? "es"
-    return available.find((voice) => voice.lang.toLowerCase().startsWith(base)) ?? available[0]
+    return matching[0] ?? available[0]
   }
 
   const refreshVoices = async () => {
@@ -205,7 +207,8 @@ export function createSpeaker(
   }
 
   const speakEdge = (cleaned: string) => {
-    const selected = voice() || "es-ES-XimenaNeural"
+    const language = resolveVoiceLanguage(tts.value.language, ctx.locale.locale())
+    const selected = voice() || firstVoiceForLanguage(voices(), language)?.id || "en-US-AriaNeural"
     const rate = prefs.value.rate
     const blocks = chunkForSpeech(cleaned, 4000)
     const key = `${selected}|${rate}|${cleaned}`

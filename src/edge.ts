@@ -21,14 +21,15 @@ interface RawVoice {
 }
 
 function shortName(voice: RawVoice): string {
+  // "Microsoft Dmitry Online (Natural) - Russian (Russia)" → "Dmitry".
+  // The language suffix is dropped with the rest of the "Online…" part.
   const friendly = voice.FriendlyName.replace(/^Microsoft\s+/i, "")
     .replace(/\s+Online.*$/i, "")
-    .replace(/\s*-\s*(Spanish|English|Portuguese).*$/i, "")
     .trim()
 
-  if (friendly && friendly !== voice.ShortName) return friendly
+  if (friendly) return friendly
 
-  return voice.ShortName.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/Neural$/, "")
+  return voice.ShortName.replace(/^[a-z]{2,3}-[A-Z]{2,4}-/, "").replace(/Neural$/, "")
 }
 
 export async function listEdgeVoices(): Promise<EdgeVoiceInfo[]> {
@@ -39,7 +40,6 @@ export async function listEdgeVoices(): Promise<EdgeVoiceInfo[]> {
     const voices = (await tts.getVoices()) as unknown as RawVoice[]
 
     return voices
-      .filter((voice) => /^(es|en|pt)-/i.test(voice.Locale))
       .map((voice) => ({
         id: voice.ShortName,
         label: `${voice.Locale} · ${shortName(voice)}`,

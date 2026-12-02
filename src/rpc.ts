@@ -102,6 +102,33 @@ export const VoiceRpc = {
         additionalProperties: false,
       },
     },
+    /**
+     * Languages the selected dictation engine can transcribe. The canonical
+     * value is a base code (`ru`); each engine maps it to its own format.
+     */
+    speechLanguages: {
+      input: {
+        type: "object",
+        properties: {
+          engine: { type: "string" },
+        },
+        required: ["engine"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            code: { type: "string" },
+            native: { type: "string" },
+            english: { type: "string" },
+          },
+          required: ["code", "native", "english"],
+          additionalProperties: false,
+        },
+      },
+    },
     whisperCppInstall: {
       input: {
         type: "object",

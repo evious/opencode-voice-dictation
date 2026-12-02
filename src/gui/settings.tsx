@@ -5,7 +5,20 @@ import type { definition } from "./definition"
 import type { Speaker } from "./speak"
 import { errorMessage } from "./errors"
 import { createTranslator } from "./i18n"
-import { resolveVoiceLanguage, voicesForLanguage } from "../voice-language"
+import {
+  baseLanguage,
+  languageLabel,
+  NEMOTRON_LANGUAGES,
+  SPEECH_LANGUAGES,
+  uiLocale,
+  UI_LOCALES,
+  UI_LOCALE_LABELS,
+} from "../languages"
+import {
+  onlyVoicesForLanguage,
+  resolveVoiceLanguage,
+  voicesForLanguage,
+} from "../voice-language"
 import { VoiceRpc } from "../rpc"
 
 const FALLBACK_LOCALES = [
@@ -31,7 +44,6 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const ui = ctx.ui
   const prefs = ctx.stores.prefs
   const t = createTranslator(ctx, () => prefs.value.uiLocale)
-  const voiceLanguage = () => resolveVoiceLanguage(prefs.value.uiLocale, ctx.locale.locale())
   const speechPrefs = ctx.stores.speech
   const recorderPrefs = ctx.stores.recorder
   const ttsPrefs = ctx.stores.tts
@@ -41,6 +53,16 @@ export function VoiceSettings(props: { speaker: Speaker }) {
   const nemotronPrefs = ctx.stores.nemotron
   const dictation = ctx.main(Dictation)
   const voiceTyping = ctx.main(VoiceTyping)
+
+  const appLanguage = () => baseLanguage(ctx.locale.locale())
+  const voiceLanguage = () => resolveVoiceLanguage(ttsPrefs.value.language, ctx.locale.locale())
+  const resolvedLanguageName = () => languageLabel(appLanguage()) || appLanguage()
+  const automaticLabel = () =>
+    resolvedLanguageName()
+      ? t("common.automaticWith", { language: resolvedLanguageName() })
+      : t("common.automatic")
+
+  const [engineLanguages, setEngineLanguages] = createSignal(SPEECH_LANGUAGES)
 
   const [locales, setLocales] = createSignal<readonly string[]>([])
   const [busy, setBusy] = createSignal(false)
@@ -284,9 +306,9 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       .uiSettings({})
       .then((value) => {
         const { locale } = value as { locale: string }
-        if (["auto", "es", "en", "pt"].includes(locale) && locale !== prefs.value.uiLocale) {
-          patch({ uiLocale: locale })
-          void props.speaker.applyVoiceLanguage(resolveVoiceLanguage(locale, ctx.locale.locale()))
+        const shared = uiLocale(locale)
+        if (shared !== prefs.value.uiLocale) {
+          patch({ uiLocale: shared })
         }
       })
       .catch(() => {})
@@ -295,7 +317,12 @@ export function VoiceSettings(props: { speaker: Speaker }) {
       void dictation
         .diagnose()
         .then((result) => {
-          if (result.locales.length > 0) setLocales(result.locales)
+          if (result.locales.length > 0) {
+            setLocales(result.locales)
+            if (enginePrefs.value.mode === "system") {
+              void loadSpeechLanguages("system")
+            }
+          }
         })
         .catch(() => {})
     }
@@ -316,6 +343,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
         if (enginePrefs.value.mode === "nemotron") {
           void readNemotronStatus().catch(() => {})
         }
+        void loadSpeechLanguages(enginePrefs.value.mode)
       })
       .catch(() => {
         if (platform() === "win32") loadLocales()
@@ -347,11 +375,75 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     ]
   }
 
-  const localeOptions = () => {
+  const loadSpeechLanguages = async (engine: string) => {
+    if (engine === "system") {
+      setEngineLanguages(
+        locales().map((locale) => ({
+          code: baseLanguage(locale),
+          native: locale,
+          english: locale,
+        })),
+      )
+      return
+    }
+
+    try {
+      const list = (await ctx.client.rpc(VoiceRpc).speechLanguages({ engine })) as {
+        code: string
+        native: string
+        english: string
+      }[]
+      setEngineLanguages(list.length > 0 ? list : SPEECH_LANGUAGES)
+    } catch {
+      setEngineLanguages(engine === "nemotron" ? NEMOTRON_LANGUAGES : SPEECH_LANGUAGES)
+    }
+  }
+
+  const languageOptions = () => [
+    { value: "auto", label: automaticLabel() },
+    ...engineLanguages().map((language) => ({ value: language.code, label: language.native })),
+  ]
+
+  const dictationLanguageOptions = (autoValue: string) => [
+    { value: autoValue, label: automaticLabel() },
+    ...engineLanguages().map((language) => ({ value: language.code, label: language.native })),
+  ]
+
+  const uiLocaleOptions = () => [
+    { value: "auto", label: t("settings.uiLocale.auto") },
+    ...UI_LOCALES.filter((value) => value !== "auto").map((value) => ({
+      value,
+      label: UI_LOCALE_LABELS[value] ?? value,
+    })),
+  ]
+
+  const systemLocaleOptions = () => {
     const list = locales()
     const current = prefs.value.locale
-    const merged = list.includes(current) ? list : [current, ...list]
-    return merged.map((value) => ({ value, label: value }))
+    const merged = list.includes(current) || current === "auto" ? list : [current, ...list]
+    return [
+      { value: "auto", label: automaticLabel() },
+      ...merged.map((value) => ({ value, label: value })),
+    ]
+  }
+
+  const readingLanguageOptions = () => {
+    const bases = new Map<string, string>()
+    for (const voice of props.speaker.voices()) {
+      const base = baseLanguage(voice.locale)
+      if (base && !bases.has(base)) bases.set(base, languageLabel(base) || base)
+    }
+
+    const languages = [...bases.entries()]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+
+    return [
+      { value: "auto", label: automaticLabel() },
+      ...(languages.length > 0
+        ? languages
+        : SPEECH_LANGUAGES.map((language) => ({ value: language.code, label: language.native }))),
+    ]
   }
 
   const voiceOptions = () => {
@@ -362,8 +454,16 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     return [{ value: "", label: t("speech.voice.auto") }, ...options]
   }
 
-  const voiceValue = () =>
-    ttsPrefs.value.engine === "edge" ? ttsPrefs.value.voice : speechPrefs.value.voiceURI
+  const voiceValue = () => {
+    if (ttsPrefs.value.engine !== "edge") return speechPrefs.value.voiceURI
+
+    const current = ttsPrefs.value.voice
+    if (!current) return ""
+
+    const matching = onlyVoicesForLanguage(props.speaker.voices(), voiceLanguage())
+    if (matching.length === 0) return current
+    return matching.some((voice) => voice.id === current) ? current : (matching[0]?.id ?? current)
+  }
 
   const selectVoice = (value: string) => {
     if (ttsPrefs.value.engine === "edge") {
@@ -388,7 +488,6 @@ export function VoiceSettings(props: { speaker: Speaker }) {
 
   const setUiLocale = (value: string) => {
     patch({ uiLocale: value })
-    void props.speaker.applyVoiceLanguage(resolveVoiceLanguage(value, ctx.locale.locale()))
     void ctx.client
       .rpc(VoiceRpc)
       .setUiLocale({ locale: value })
@@ -399,6 +498,37 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           description: t("settings.uiLocale.error"),
         })
       })
+  }
+
+  const setReadingLanguage = (value: string) => {
+    ttsPrefs.update((draft) => {
+      draft.language = value
+    })
+
+    const language = resolveVoiceLanguage(value, ctx.locale.locale())
+    void props.speaker.applyVoiceLanguage(language).then(() => {
+      if (ttsPrefs.value.engine !== "edge") return
+
+      const matching = onlyVoicesForLanguage(props.speaker.voices(), language)
+      if (matching.length === 0) {
+        ctx.toast.show({
+          variant: "default",
+          title: t("speech.language"),
+          description: t("speech.language.missing", { language: languageLabel(language) }),
+        })
+        return
+      }
+
+      const current = ttsPrefs.value.voice
+      if (matching.some((voice) => voice.id === current)) return
+
+      const picked = matching[0]?.id
+      if (!picked) return
+      ttsPrefs.update((draft) => {
+        draft.voice = picked
+      })
+      props.speaker.setConfig({ voice: picked })
+    })
   }
 
   const patchSpeech = (change: { voiceURI?: string; rate?: number; skipCode?: boolean }) => {
@@ -413,6 +543,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
     enginePrefs.update((draft) => {
       draft.mode = mode
     })
+    void loadSpeechLanguages(mode)
     if (mode === "whispercpp") void readWhisperCppStatus().catch(() => {})
     if (mode === "nemotron") void readNemotronStatus().catch(() => {})
   }
@@ -807,12 +938,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
           <ui.Select
             label={t("settings.uiLocale")}
             value={prefs.value.uiLocale}
-            options={[
-              { value: "auto", label: t("settings.uiLocale.auto") },
-              { value: "es", label: "Español" },
-              { value: "en", label: "English" },
-              { value: "pt", label: "Português" },
-            ]}
+            options={uiLocaleOptions()}
             onChange={(value) => setUiLocale(value)}
           />
         </ui.SettingsRow>
@@ -909,12 +1035,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
             <ui.Select
               label={t("whisper.language")}
               value={whisperPrefs.value.language}
-              options={[
-                { value: "", label: t("whisper.language.auto") },
-                { value: "es", label: "Español" },
-                { value: "en", label: "English" },
-                { value: "pt", label: "Português" },
-              ]}
+              options={dictationLanguageOptions("")}
               onChange={(value) => patchWhisper({ language: value })}
             />
           </ui.SettingsRow>
@@ -971,12 +1092,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
             <ui.Select
               label={t("whispercpp.language")}
               value={whisperCppPrefs.value.language}
-              options={[
-                { value: "auto", label: t("whispercpp.language.auto") },
-                { value: "es", label: "Español" },
-                { value: "en", label: "English" },
-                { value: "pt", label: "Português" },
-              ]}
+              options={dictationLanguageOptions("auto")}
               onChange={(value) => patchWhisperCpp({ language: value })}
             />
           </ui.SettingsRow>
@@ -1086,12 +1202,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
             <ui.Select
               label={t("nemotron.language")}
               value={nemotronPrefs.value.language}
-              options={[
-                { value: "auto", label: t("whispercpp.language.auto") },
-                { value: "es", label: "Español" },
-                { value: "en", label: "English" },
-                { value: "pt", label: "Português" },
-              ]}
+              options={languageOptions()}
               onChange={(value) => patchNemotron({ language: value })}
             />
           </ui.SettingsRow>
@@ -1171,7 +1282,7 @@ export function VoiceSettings(props: { speaker: Speaker }) {
             <ui.Select
               label={t("settings.language")}
               value={prefs.value.locale}
-              options={localeOptions().length > 0 ? localeOptions() : FALLBACK_LOCALES.map((value) => ({ value, label: value }))}
+              options={systemLocaleOptions().length > 0 ? systemLocaleOptions() : FALLBACK_LOCALES.map((value) => ({ value, label: value }))}
               onChange={(value) => patch({ locale: value })}
             />
           </ui.SettingsRow>
@@ -1227,6 +1338,19 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               { value: "system", label: t("speech.engine.system") },
             ]}
             onChange={(value) => patchTts(value)}
+          />
+        </ui.SettingsRow>
+
+        <ui.SettingsRow
+          id="tts-language"
+          title={t("speech.language")}
+          description={t("speech.language.description")}
+        >
+          <ui.Select
+            label={t("speech.language")}
+            value={ttsPrefs.value.language}
+            options={readingLanguageOptions()}
+            onChange={(value) => setReadingLanguage(value)}
           />
         </ui.SettingsRow>
 

@@ -43,7 +43,7 @@ export const main: Plugin.MainSetup = (ctx) => {
 
       try {
         handle = startEngine(
-          { locale: input.locale, minConfidence: input.minConfidence },
+          { locale: input.locale, minConfidence: input.minConfidence, auto: input.auto },
           {
             onReady(selected) {
               status = "listening"

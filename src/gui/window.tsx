@@ -12,6 +12,7 @@ import {
 import { Dictation, Speech, VoiceTyping } from "./contract"
 import type { definition } from "./definition"
 import { createTranslator } from "./i18n"
+import { baseLanguage, uiLocale } from "../languages"
 import { resolveVoiceLanguage } from "../voice-language"
 import { createSpeaker, type Speaker } from "./speak"
 import { startPcmStreaming, type PcmStream } from "./stream-recorder"
@@ -59,6 +60,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const prefs = ctx.stores.prefs
   const t = createTranslator(ctx, () => prefs.value.uiLocale)
   const speaker = createSpeaker(ctx, speech, t)
+  const tts = ctx.stores.tts
   const engine = ctx.stores.engine
   const whisper = ctx.stores.whisper
   const whisperCpp = ctx.stores.whispercpp
@@ -67,17 +69,20 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const [windowsActive, setWindowsActive] = createSignal(false)
   const [whisperState, setWhisperState] = createSignal<"idle" | "recording" | "transcribing">("idle")
 
+  // A stored voice from another language must not override the reading language.
+  void speaker.applyVoiceLanguage(resolveVoiceLanguage(tts.value.language, ctx.locale.locale()))
+
   // The server keeps one interface language shared by Desktop and TUI.
   void ctx.client
     .rpc(VoiceRpc)
     .uiSettings({})
     .then((value) => {
       const { locale } = value as { locale: string }
-      if (["auto", "es", "en", "pt"].includes(locale) && locale !== prefs.value.uiLocale) {
+      const shared = uiLocale(locale)
+      if (shared !== prefs.value.uiLocale) {
         prefs.update((draft) => {
-          draft.uiLocale = locale
+          draft.uiLocale = shared
         })
-        void speaker.applyVoiceLanguage(resolveVoiceLanguage(locale, ctx.locale.locale()))
       }
     })
     .catch(() => {})
@@ -136,7 +141,14 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
     speaker.cancel()
     targetSession = ctx.sessions.current()?.key
     void dictation
-      .start({ locale: prefs.value.locale, minConfidence: prefs.value.minConfidence })
+      .start({
+        locale:
+          prefs.value.locale === "auto"
+            ? baseLanguage(ctx.locale.locale())
+            : prefs.value.locale,
+        minConfidence: prefs.value.minConfidence,
+        auto: prefs.value.locale === "auto",
+      })
       .catch((cause: unknown) => {
         ctx.toast.show({
           variant: "error",
@@ -716,6 +728,7 @@ export const setup: Plugin.Setup<typeof definition> = (ctx) => {
         { id: "test", title: t("settings.test"), keywords: "voice microphone microphone test microfono" },
         { id: "voice", title: t("speech.voice"), keywords: "read aloud voice voz lectura altavoz" },
         { id: "tts-engine", title: t("speech.engine"), keywords: "voice engine motor edge neural sistema" },
+        { id: "tts-language", title: t("speech.language"), keywords: "read aloud language idioma lectura" },
         { id: "whisper-python", title: t("whisper.python"), keywords: "whisper python venv entorno" },
         { id: "whisper-model", title: t("whisper.model"), keywords: "whisper model modelo" },
         { id: "whisper-language", title: t("whisper.language"), keywords: "whisper language idioma" },

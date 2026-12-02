@@ -18,7 +18,8 @@
 export const DICTATION_SCRIPT = String.raw`param(
   [string]$Culture = "es-ES",
   [double]$MinConfidence = 0.4,
-  [switch]$Diagnose
+  [switch]$Diagnose,
+  [switch]$Auto
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,6 +58,11 @@ if ($selected -eq "") {
   foreach ($name in $installed) {
     if (($name -split "-")[0] -eq $base) { $selected = $name; break }
   }
+}
+
+# Automatic uses the OpenCode language as a hint, then any installed recognizer.
+if ($selected -eq "" -and $Auto -and $installed.Count -gt 0) {
+  $selected = $installed[0]
 }
 
 if ($Diagnose) {

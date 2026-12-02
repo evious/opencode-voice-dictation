@@ -9,6 +9,8 @@ import { DICTATION_SCRIPT } from "./script"
 export interface EngineOptions {
   locale: string
   minConfidence: number
+  /** The locale is a hint from OpenCode; fall back to any installed recognizer. */
+  auto?: boolean
 }
 
 export interface EngineCallbacks {
@@ -64,7 +66,7 @@ function killTree(child: ChildProcess) {
 }
 
 export function startEngine(options: EngineOptions, callbacks: EngineCallbacks): EngineHandle {
-  const child = spawnPowershell([
+  const args = [
     "-NoProfile",
     "-NonInteractive",
     "-ExecutionPolicy",
@@ -75,7 +77,10 @@ export function startEngine(options: EngineOptions, callbacks: EngineCallbacks):
     options.locale,
     "-MinConfidence",
     String(options.minConfidence),
-  ])
+  ]
+  if (options.auto) args.push("-Auto")
+
+  const child = spawnPowershell(args)
 
   let stopped = false
   let stderr = ""

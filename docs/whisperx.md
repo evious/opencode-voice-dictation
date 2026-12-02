@@ -95,7 +95,7 @@ In **Settings → Voice dictation**:
 | Dictation engine | `Local WhisperX (WSL)` |
 | Environment Python | Path to the venv Python, for example `~/whisperx/whisperx-env/bin/python` |
 | Model | `large-v3-turbo` |
-| Language | `Automatic` (or `es`, `en`…) |
+| Language | `Automatic` | Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …) |
 | Check WhisperX | Starts the worker and confirms that the model loads |
 
 The plugin's default value points to:
