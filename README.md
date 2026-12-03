@@ -45,8 +45,9 @@ Audio stays local except for the optional Edge voice.
 - **Natural speech**: Edge neural voices in every language Microsoft offers, with
   fallback to system voices when there is no internet.
 - **Multilingual**: dictation with whisper.cpp and WhisperX covers 99 languages,
-  Nemotron covers its 32 production locales, and Edge covers all its voices. The
-  default is Automatic, which follows OpenCode's language.
+  Nemotron covers its 32 production locales, and Edge read-aloud covers the
+  locales Microsoft offers. The default is Automatic, which follows OpenCode's
+  language.
 - **Local WhisperX (advanced)**: dictation with WhisperX in WSL and an NVIDIA
   GPU. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whisperx.md).
 - **Windows, Linux and macOS**: the app declares `os: ["windows", "linux",
@@ -83,6 +84,11 @@ Audio stays local except for the optional Edge voice.
   `/ajustes-voz` (`/voice-settings`) in the TUI. Nemotron is tuned for live
   streaming — speak and see partial text while you talk — and does not use the
   glossary yet.
+
+> **The 99 languages apply to dictation.** Read-aloud is a separate catalog:
+> Edge neural voices cover the locales Microsoft offers, and system voices
+> depend on what the OS has installed. A language can be available for dictation
+> without a matching Edge voice.
 
 ## Quick install
 
@@ -491,6 +497,10 @@ verified against the published SHA-256 checksum.
 Edge neural uses Microsoft Edge's read-aloud API: it is free and needs no key,
 but **it requires internet** and sends the text to Microsoft. If it fails, the
 plugin automatically uses the system voice.
+
+The Edge/system voice catalog is separate from the 99 dictation languages. A
+language may be available for dictation without a matching Edge voice; in that
+case the system voices are the fallback.
 
 Read-aloud cleans Markdown before speaking: it removes fences, backticks, bold
 markers, headings, and bullets, and turns `[text](url)` into `text`. It splits

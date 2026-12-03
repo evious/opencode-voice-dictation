@@ -76,6 +76,9 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 - **Install** whisper.cpp, Nemotron or ffmpeg
 - **Reset** to the `opencode.jsonc` values
 
+The 99 languages are **dictation** languages. Read-aloud uses the Edge or system
+voice catalog, which is separate and may not cover every dictation language.
+
 On Windows, choosing `whisper.cpp` or `Nemotron Streaming (local)` shows the
 local model, language, duration, insertion, microphone, and engine installation
 options. With Win+H those local options are hidden.
