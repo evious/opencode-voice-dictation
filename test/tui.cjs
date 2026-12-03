@@ -401,8 +401,14 @@ async function run() {
   })
 
   await test("auto read language follows the system locale", async () => {
-    const previous = process.env.LANG
+    const keys = ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"]
+    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+
+    delete process.env.LC_ALL
+    delete process.env.LC_MESSAGES
+    delete process.env.LANGUAGE
     process.env.LANG = "id_ID.UTF-8"
+
     try {
       const h = makeContext()
       h.setMessages({
@@ -416,8 +422,10 @@ async function run() {
       if (!voice.startsWith("id-")) throw new Error(`voice ${voice}`)
       cleanup()
     } finally {
-      if (previous === undefined) delete process.env.LANG
-      else process.env.LANG = previous
+      for (const key of keys) {
+        if (previous[key] === undefined) delete process.env[key]
+        else process.env[key] = previous[key]
+      }
     }
   })
 
