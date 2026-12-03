@@ -43,6 +43,8 @@ const state = {
   voices: [
     { id: "es-ES-XimenaNeural", label: "es-ES · Ximena" },
     { id: "es-MX-DaliaNeural", label: "es-MX · Dalia" },
+    { id: "id-ID-ArdiNeural", label: "id-ID · Ardi" },
+    { id: "id-ID-GadisNeural", label: "id-ID · Gadis" },
   ],
 }
 
@@ -129,6 +131,7 @@ const mocks = {
   }),
   "./languages.js": loadTs(join(root, "src", "languages.ts")),
   "./terms.js": loadTs(join(root, "src", "terms.ts")),
+  "./system-locale.js": loadTs(join(root, "src", "system-locale.ts")),
   "./voice-language.js": loadTs(join(root, "src", "voice-language.ts")),
   "./tui/status.js": {
     createStatusController: () => ({
@@ -395,6 +398,27 @@ async function run() {
     if (state.playerCalls.length !== 1) throw new Error("player not called")
     if (state.playerCalls[0].base64 !== "YXVkaW8=") throw new Error("audio not forwarded")
     cleanup()
+  })
+
+  await test("auto read language follows the system locale", async () => {
+    const previous = process.env.LANG
+    process.env.LANG = "id_ID.UTF-8"
+    try {
+      const h = makeContext()
+      h.setMessages({
+        data: [{ type: "assistant", content: [{ type: "text", text: "Halo dunia." }] }],
+        cursor: {},
+      })
+      const cleanup = definition.setup(h.context)
+      await command(h.layers, "read").run()
+
+      const voice = state.edgeCalls[0]?.voice ?? ""
+      if (!voice.startsWith("id-")) throw new Error(`voice ${voice}`)
+      cleanup()
+    } finally {
+      if (previous === undefined) delete process.env.LANG
+      else process.env.LANG = previous
+    }
   })
 
   await test("reading again stops active playback", async () => {

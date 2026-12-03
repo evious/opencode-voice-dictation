@@ -84,7 +84,8 @@ local model, language, duration, insertion, microphone, and engine installation
 options. With Win+H those local options are hidden.
 
 The Edge voice list follows the reading language and selects a matching voice
-automatically. Automatic resolves to the interface language in the TUI.
+automatically. Automatic uses the system locale (`LANG`/`LC_ALL`) and falls back
+to the interface language when none is available.
 
 Values are saved in the TUI's durable storage. The first time they come from
 `opencode.jsonc`; after that the menu selection wins. “Reset” applies the

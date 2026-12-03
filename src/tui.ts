@@ -20,6 +20,7 @@ import {
   UI_LOCALES,
 } from "./languages.js"
 import { buildWhisperPrompt, mergeTerms, termCount } from "./terms.js"
+import { systemLocale } from "./system-locale.js"
 import { sendVoiceTypingShortcut } from "./win-h.js"
 
 const DEFAULT_VOICE = ""
@@ -44,6 +45,8 @@ const FALLBACK_VOICES: TuiVoice[] = [
   { id: "zh-CN-YunxiNeural", label: "zh-CN · Yunxi", locale: "zh-CN" },
   { id: "fr-FR-DeniseNeural", label: "fr-FR · Denise", locale: "fr-FR" },
   { id: "fr-FR-HenriNeural", label: "fr-FR · Henri", locale: "fr-FR" },
+  { id: "id-ID-ArdiNeural", label: "id-ID · Ardi", locale: "id-ID" },
+  { id: "id-ID-GadisNeural", label: "id-ID · Gadis", locale: "id-ID" },
 ]
 
 type TuiSettings = {
@@ -155,6 +158,7 @@ export default Plugin.define({
     const cliPath = join(configRoot, "opencode", "cli.json")
     const configuredLocale = optionString("locale", "auto")
     const baseLocale = uiLocale(configuredLocale) === "auto" ? "es" : uiLocale(configuredLocale)
+    const voiceLocale = () => resolveVoiceLanguage(settings.readLanguage, systemLocale() || baseLocale)
     const tr = (source: string, params?: Record<string, string | number>) =>
       tuiTranslate(settings.locale === "auto" ? baseLocale : settings.locale, source, params)
 
@@ -676,7 +680,7 @@ export default Plugin.define({
         let edgeFailed = false
         const readVoice =
           settings.voice ||
-          firstVoiceForLanguage(FALLBACK_VOICES, resolveVoiceLanguage(settings.readLanguage, baseLocale))?.id ||
+          firstVoiceForLanguage(FALLBACK_VOICES, voiceLocale())?.id ||
           "en-US-AriaNeural"
         for (const chunk of chunkForSpeech(cleaned, MAX_EDGE_CHUNK)) {
           if (current !== generation) return
@@ -786,6 +790,11 @@ export default Plugin.define({
             options.push(
               { title: "Modelo Nemotron", value: "nemotronModel", description: settings.nemotronModel },
               { title: "Chunk de streaming", value: "chunk", description: `${settings.chunkMs} ms` },
+              {
+                title: "Idiomas de Nemotron",
+                value: "nemotronLanguages",
+                description: tr("32 locales · sin indonesio"),
+              },
             )
           } else {
             options.push(
@@ -920,6 +929,15 @@ export default Plugin.define({
               draft.chunkMs = Number(value) || 240
             })
           }
+          continue
+        }
+
+        if (choice === "nemotronLanguages") {
+          await ui.dialog.alert({
+            title: "Idiomas de Nemotron",
+            message:
+              "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.",
+          })
           continue
         }
 
@@ -1107,7 +1125,7 @@ export default Plugin.define({
             await updateSettings((draft) => {
               draft.readLanguage = value
             })
-            await chooseVoiceForLanguage(resolveVoiceLanguage(value, baseLocale))
+            await chooseVoiceForLanguage(resolveVoiceLanguage(value, systemLocale() || baseLocale))
           }
           continue
         }
@@ -1230,7 +1248,7 @@ export default Plugin.define({
 
           if (voices.length === 0) voices = FALLBACK_VOICES
 
-          const language = resolveVoiceLanguage(settings.readLanguage, baseLocale)
+          const language = voiceLocale()
           const current = voices.find((voice) => voice.id === settings.voice)
           voices = voicesForLanguage(voices, language)
           if (current && !voices.some((voice) => voice.id === current.id)) {
@@ -1406,7 +1424,7 @@ export default Plugin.define({
       pause: togglePause,
     })
     status.setLocale(settings.locale === "auto" ? baseLocale : settings.locale)
-    void chooseVoiceForLanguage(resolveVoiceLanguage(settings.readLanguage, baseLocale)).catch(() => {})
+    void chooseVoiceForLanguage(voiceLocale()).catch(() => {})
 
     context.keymap.layer(() => ({
       mode: "global",

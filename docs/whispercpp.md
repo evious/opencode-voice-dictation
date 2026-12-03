@@ -208,6 +208,24 @@ function names, flags, paths and product names.
 
 Nemotron does not use this vocabulary yet; it is tuned for live streaming.
 
+## Mixed-language dictation
+
+When you mix a local language with English technical terms — for example
+Indonesian sentences with `merge pull request`, `environment variable` or
+`src/index.ts` — the lightweight `base-q5_1` model is the weakest choice.
+
+- Prefer `small-q5_1` or larger. In an external Indonesian/English test, the
+  glossary took 15→28 preserved terms with `base-q5_1`, and `small-q5_1` took
+  that to 37.
+- Add multi-word phrases, not only single words: `merge pull request`,
+  `database migration`, `environment variable`, `CI pipeline`.
+- Add flags, paths and tool names exactly as you want them written:
+  `--max-tokens`, `src/index.ts`, MCP/tool names.
+- Terms that follow a local-language word (for example Indonesian “ke”) and
+  multi-word English noun phrases are the first to collapse.
+- The glossary is a hint. Whisper can still normalize a code identifier; review
+  the transcript before sending.
+
 ## Approximate performance
 
 It depends on the CPU. With the default Automatic thread count:

@@ -52,6 +52,10 @@ export const ru: Record<string, string> = {
   "Motor de dictado": "Движок диктовки",
   "Modelo Nemotron": "Модель Nemotron",
   "Chunk de streaming": "Потоковый фрагмент",
+  "Idiomas de Nemotron": "Языки Nemotron",
+  "32 locales · sin indonesio": "32 локали · без индонезийского",
+  "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.":
+    "Nemotron поддерживает 32 локали и не включает индонезийский. Для индонезийского используйте whisper.cpp или WhisperX.",
   "Nemotron Streaming (local)": "Nemotron Streaming (локально)",
   "Comprobar Nemotron": "Проверить Nemotron",
   "Instalar Nemotron": "Установить Nemotron",
@@ -254,6 +258,10 @@ export const zh: Record<string, string> = {
   "Motor de dictado": "听写引擎",
   "Modelo Nemotron": "Nemotron 模型",
   "Chunk de streaming": "流式分块",
+  "Idiomas de Nemotron": "Nemotron 语言",
+  "32 locales · sin indonesio": "32 个区域设置 · 不含印度尼西亚语",
+  "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.":
+    "Nemotron 支持 32 个区域设置，但不包括印度尼西亚语。印度尼西亚语请使用 whisper.cpp 或 WhisperX。",
   "Nemotron Streaming (local)": "Nemotron Streaming（本地）",
   "Comprobar Nemotron": "检查 Nemotron",
   "Instalar Nemotron": "安装 Nemotron",
@@ -451,6 +459,10 @@ export const fr: Record<string, string> = {
   "Motor de dictado": "Moteur de dictée",
   "Modelo Nemotron": "Modèle Nemotron",
   "Chunk de streaming": "Fragment de streaming",
+  "Idiomas de Nemotron": "Langues de Nemotron",
+  "32 locales · sin indonesio": "32 locales · sans indonésien",
+  "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.":
+    "Nemotron couvre 32 locales et n'inclut pas l'indonésien. Pour l'indonésien, utilisez whisper.cpp ou WhisperX.",
   "Nemotron Streaming (local)": "Nemotron Streaming (local)",
   "Comprobar Nemotron": "Vérifier Nemotron",
   "Instalar Nemotron": "Installer Nemotron",

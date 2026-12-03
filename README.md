@@ -85,10 +85,14 @@ Audio stays local except for the optional Edge voice.
   streaming — speak and see partial text while you talk — and does not use the
   glossary yet.
 
-> **The 99 languages apply to dictation.** Read-aloud is a separate catalog:
-> Edge neural voices cover the locales Microsoft offers, and system voices
-> depend on what the OS has installed. A language can be available for dictation
-> without a matching Edge voice.
+- **The 99 languages apply to dictation.** Read-aloud is a separate catalog:
+  Edge neural voices cover the locales Microsoft offers, and system voices
+  depend on what the OS has installed. A language can be available for dictation
+  without a matching Edge voice.
+- For mixed-language dictation (for example Indonesian with English technical
+  terms), prefer `small-q5_1` or larger and add the phrases to the project
+  glossary. Nemotron's 32 locales do not include Indonesian; use whisper.cpp or
+  WhisperX for Indonesian.
 
 ## Quick install
 
@@ -468,12 +472,13 @@ on the roadmap will only require an API key.
 | Check WhisperX | — | Starts the worker and validates the GPU/model. |
 | Model (whisper.cpp) | `base-q5_1` | Windows/Linux. `base-q5_1` (57 MB), `small-q5_1` (180 MB), `medium-q5_0` (514 MB), or `large-v3-turbo-q5_0` (547 MB). Larger models are more accurate but slower on CPU. |
 | Language (whisper.cpp) | Automatic | Windows/Linux. Auto-detect or any of Whisper's 99 languages (`es`, `en`, `ru`, `zh`, `fr`, …). |
+| Mixed-language dictation | — | whisper.cpp. For Indonesian with English technical terms, prefer `small-q5_1` or larger; `base-q5_1` is the fastest but weakest for those terms. |
 | Threads (whisper.cpp) | Automatic | Windows/Linux. Automatic uses about 80% of the available CPUs (max 16). Override with 2, 4, 8, 12, 16, etc. More threads are not always faster. |
 | ffmpeg | — | Windows/Linux/macOS. Shows whether it is installed and offers **Install ffmpeg** (winget, system password, or Homebrew). |
 | Download engine | — | Windows/Linux. Downloads the official binary and the model to the plugin's local data folder. |
 | Check whisper.cpp | — | Windows/Linux. Shows whether the server and model are installed. |
 | Nemotron model | `Q5_K_M` | `Q8_0` (751 MB), `Q5_K_M` (560 MB) or `Q4_K_M` (496 MB). |
-| Nemotron language | Automatic | The 32 locales Nemotron 3.5 supports out of the box, including `ru-RU`, `zh-CN` and `fr-FR`. Automatic detects the language. |
+| Nemotron language | Automatic | The 32 locales Nemotron 3.5 supports out of the box, including `ru-RU`, `zh-CN` and `fr-FR`. Automatic detects the language. Indonesian is not included; use whisper.cpp or WhisperX for Indonesian. |
 | Nemotron streaming chunk | 240 ms | 240, 480 or 1120 ms. Smaller is faster; larger can be more accurate. |
 | Download Nemotron | — | Downloads the GGUF model to the plugin's local data folder. |
 | Check Nemotron | — | Checks the local runtime and model. |
@@ -488,7 +493,7 @@ verified against the published SHA-256 checksum.
 | Setting | Default | What it does |
 |---|---|---|
 | Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. |
-| Reading language | Automatic | Language used to choose the voice. Automatic follows OpenCode. Edge lists every voice installed for that language. |
+| Reading language | Automatic | Language used to choose the voice. Automatic follows OpenCode in Desktop and the system locale (`LANG`/`LC_ALL`) in the TUI. Edge lists every voice installed for that language. |
 | Voice | Automatic | Edge voices in every language Microsoft offers. The list follows the reading language and selects a matching voice automatically. |
 | Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
 | Skip code blocks | Yes | Reads only prose; skips code, paths, and commands. |

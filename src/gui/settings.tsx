@@ -1109,6 +1109,14 @@ export function VoiceSettings(props: { speaker: Speaker }) {
             />
           </ui.SettingsRow>
 
+          <Show when={whisperCppPrefs.value.model === "base-q5_1"}>
+            <ui.SettingsRow
+              id="whispercpp-mixed"
+              title={t("whispercpp.mixed.title")}
+              description={t("whispercpp.mixed.description")}
+            />
+          </Show>
+
           <For each={whisperCppModels().filter((model) => model.installed)}>
             {(model) => (
               <ui.SettingsRow
@@ -1245,6 +1253,12 @@ export function VoiceSettings(props: { speaker: Speaker }) {
               onChange={(value) => patchNemotron({ language: value })}
             />
           </ui.SettingsRow>
+
+          <ui.SettingsRow
+            id="nemotron-languages-hint"
+            title={t("nemotron.language")}
+            description={t("nemotron.languages.hint")}
+          />
 
           <ui.SettingsRow
             id="nemotron-chunk"

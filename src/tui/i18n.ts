@@ -50,6 +50,10 @@ const en: Record<string, string> = {
   "Motor de dictado": "Dictation engine",
   "Modelo Nemotron": "Nemotron model",
   "Chunk de streaming": "Streaming chunk",
+  "Idiomas de Nemotron": "Nemotron languages",
+  "32 locales · sin indonesio": "32 locales · no Indonesian",
+  "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.":
+    "Nemotron covers 32 locales and does not include Indonesian. For Indonesian, use whisper.cpp or WhisperX.",
   "Nemotron Streaming (local)": "Nemotron Streaming (local)",
   "Comprobar Nemotron": "Check Nemotron",
   "Instalar Nemotron": "Install Nemotron",
@@ -247,6 +251,10 @@ const pt: Record<string, string> = {
   "Motor de dictado": "Motor de ditado",
   "Modelo Nemotron": "Modelo Nemotron",
   "Chunk de streaming": "Chunk de streaming",
+  "Idiomas de Nemotron": "Idiomas do Nemotron",
+  "32 locales · sin indonesio": "32 locales · sem indonésio",
+  "Nemotron cubre 32 locales y no incluye indonesio. Para indonesio usa whisper.cpp o WhisperX.":
+    "O Nemotron cobre 32 locales e não inclui indonésio. Para indonésio, use whisper.cpp ou WhisperX.",
   "Nemotron Streaming (local)": "Nemotron Streaming (local)",
   "Comprobar Nemotron": "Verificar Nemotron",
   "Instalar Nemotron": "Instalar Nemotron",
