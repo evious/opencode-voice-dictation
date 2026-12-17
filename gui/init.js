@@ -658,28 +658,40 @@ module.exports = plugin.defineWindow((ctx) => {
     const mode = engine.get().mode
     if (mode !== "whisper" && mode !== "whispercpp") return null
 
-    const directory = props && props.directory ? props.directory : ""
     return {
       label: t("terms.short"),
       icon: "terms",
       title: t("terms.title"),
-      rows: [
-        {
-          id: "global",
-          label: t("terms.global"),
-          icon: "terms",
-          detail: String(termCount(prefs.get().terms)),
-          run: () => void editTerms("global", directory),
-        },
-        {
-          id: "project",
-          label: t("terms.project"),
-          icon: "terms",
-          detail: String(termCount((prefs.get().projectTerms || {})[directory])),
-          run: () => void editTerms("project", directory),
-        },
-      ],
     }
+  }
+
+  const termsMenu = (_view, props) => {
+    const mode = engine.get().mode
+    if (mode !== "whisper" && mode !== "whispercpp") return null
+
+    const directory = props && props.directory ? props.directory : ""
+    return ui.col({ gap: 4, w: "full" }, [
+      ui.button({
+        key: "global",
+        text: `${t("terms.global")} (${termCount(prefs.get().terms)})`,
+        icon: "terms",
+        variant: "ghost",
+        w: "full",
+        onPress: () => {
+          void editTerms("global", directory)
+        },
+      }),
+      ui.button({
+        key: "project",
+        text: `${t("terms.project")} (${termCount((prefs.get().projectTerms || {})[directory])})`,
+        icon: "terms",
+        variant: "ghost",
+        w: "full",
+        onPress: () => {
+          void editTerms("project", directory)
+        },
+      }),
+    ])
   }
 
   ctx.AddComposerPill({
@@ -690,16 +702,17 @@ module.exports = plugin.defineWindow((ctx) => {
   })
 
   ctx.AddComposerPill({
-    id: "terms",
-    order: 2,
-    show: termsView,
-  })
-
-  ctx.AddComposerPill({
     id: "read",
     order: 1,
     show: () => readView(),
     run: () => read(),
+  })
+
+  ctx.AddComposerPill({
+    id: "terms",
+    order: 2,
+    show: termsView,
+    renderMenu: termsMenu,
   })
 
   ctx.AddCommand({

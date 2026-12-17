@@ -512,6 +512,8 @@ async function main() {
   await test("window half registers pills, commands and the settings page", async () => {
     const host = await boot()
     assertEqual(host.calls.pills.length, 3, "pills")
+    assertEqual(host.calls.pills.map((entry) => entry.spec.id).join(","), "dictate,read,terms", "pill registration order")
+    assertEqual(host.calls.pills.map((entry) => entry.spec.order).join(","), "0,1,2", "pill order")
     assertEqual(host.calls.commands.length, 6, "commands")
     assert(host.calls.settingsPage && host.calls.settingsPage.spec.id === "voice-dictation", "settings page")
     const commandIds = host.calls.commands.map((entry) => entry.spec.id)
@@ -609,11 +611,19 @@ async function main() {
     }
     const termsPill = host.calls.pills.find((entry) => entry.spec.id === "terms").spec
     const termsView = termsPill.show({ sessionId: "ses_1", directory: "C:\\proj" })
-    assert(termsView && termsView.rows.length === 2, "terms pill visible for whispercpp")
-    termsView.rows[0].run()
+    assert(termsView && termsView.label === "Términos", "terms pill visible for whispercpp")
+    assert(typeof termsPill.renderMenu === "function", "terms pill exposes renderMenu")
+    assert(typeof termsPill.run !== "function" || termsPill.renderMenu, "terms pill click opens menu")
+    const termsMenu = termsPill.renderMenu(view, { sessionId: "ses_1", directory: "C:\\proj" })
+    assert(termsMenu && termsMenu.children.length === 2, "terms menu has global and project options")
+    termsMenu.children[0].props.onPress()
     await flush(5)
     assertEqual(host.calls.prompts.length, 1)
     assertEqual(host.calls.prompts[0].initial, "")
+    termsMenu.children[1].props.onPress()
+    await flush(5)
+    assertEqual(host.calls.prompts.length, 2)
+    assertEqual(host.calls.prompts[1].initial, "")
 
     engineRow.children[0].props.onChange({ value: "system" })
     await flush(10)
