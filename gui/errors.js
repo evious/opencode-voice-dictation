@@ -3,21 +3,19 @@
  * a plain object. Extract the useful text so the UI shows the real cause (for
  * example, a missing ffmpeg) instead of a generic message.
  */
-export function errorMessage(cause: unknown, fallback: string): string {
+function errorMessage(cause, fallback) {
   if (cause instanceof Error && cause.message) return cause.message
   if (typeof cause === "string" && cause) return cause
 
   if (cause && typeof cause === "object") {
-    const value = cause as Record<string, unknown>
-
     for (const key of ["message", "error", "detail", "defect"]) {
-      const found = value[key]
+      const found = cause[key]
       if (typeof found === "string" && found) return found
     }
 
-    const data = value.data
+    const data = cause.data
     if (data && typeof data === "object") {
-      const message = (data as Record<string, unknown>).message
+      const message = data.message
       if (typeof message === "string" && message) return message
     }
 
@@ -31,3 +29,5 @@ export function errorMessage(cause: unknown, fallback: string): string {
 
   return fallback
 }
+
+module.exports = { errorMessage }

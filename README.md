@@ -25,6 +25,11 @@ and the TUI. Dictate with Win+H, `System.Speech`, whisper.cpp, WhisperX or
 Nemotron; read the last response with Edge neural voices or the system voices.
 Audio stays local except for the optional Edge voice.
 
+> **Version requirement:** the Desktop GUI part uses OpenCode's Psychoscript
+> `plugin.toml` format and requires **OpenCode 2.6.1 or newer** (recommended:
+> keep OpenCode on the current version). On OpenCode 2.5.x or older use the
+> previous plugin line `0.24.x`. See [Compatibility](#compatibility).
+
 - **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
   writing into the prompt with its neural engine. You can also use the offline
   `System.Speech` engine from Settings.
@@ -36,8 +41,10 @@ Audio stays local except for the optional Edge voice.
 - **Offline engines**: `System.Speech`, whisper.cpp and Nemotron work without
   internet. whisper.cpp runs on the CPU on Windows and Linux without WSL or
   Python. See [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/whispercpp.md).
-- **Nemotron Streaming (local)**: GPU/CPU streaming transcription with partial
-  text while you speak. Downloads a GGUF model once; audio stays local. See
+- **Nemotron Streaming (local)**: GPU/CPU local transcription. Downloads a GGUF
+  model once; audio stays local. The TUI and this Psychoscript Desktop GUI
+  transcribe the recording on stop (batch); the server still supports the
+  streaming RPCs for older clients. See
   [the guide](https://github.com/evious/opencode-voice-dictation/blob/main/docs/nemotron.md).
 - **No clipboard on Desktop**: read-aloud uses `composer.insert()` at the cursor
   position, without stealing focus or simulating `Ctrl+V`. The Linux TUI can use
@@ -54,9 +61,13 @@ Audio stays local except for the optional Edge voice.
   "macos"]`. macOS currently uses Nemotron Streaming locally; the TUI is still
   Windows/Linux-only.
 
-> **First run:** after installing, open **Settings → Voice dictation** to choose
-> the engine and download whisper.cpp/ffmpeg if needed. On Windows, Win+H works
-> without downloading anything. In the TUI, use `/ajustes-voz`.
+> **First run:** after installing, approve the plugin when OpenCode asks to
+> enable it (it lists its source and the `process`, `microphone` and
+> `server-write` capabilities). If it is not listed, open
+> **Settings → Extensions → Plugins** and press **Reload**. Then open
+> **Settings → Voice dictation** to choose the engine and download
+> whisper.cpp/ffmpeg if needed. On Windows, Win+H works without downloading
+> anything. In the TUI, use `/ajustes-voz`.
 
 ## See it in action
 
@@ -81,9 +92,9 @@ Audio stays local except for the optional Edge voice.
   so you can read in one language and dictate in another.
 - **Custom vocabulary** (global and per project) is available for whisper.cpp
   and WhisperX. Edit it from the **Terms** pill on Desktop, or from
-  `/ajustes-voz` (`/voice-settings`) in the TUI. Nemotron is tuned for live
-  streaming — speak and see partial text while you talk — and does not use the
-  glossary yet.
+  `/ajustes-voz` (`/voice-settings`) in the TUI. Nemotron is tuned for local
+  GPU/CPU transcription (batch on stop in the current Desktop/TUI) and does not
+  use the glossary yet.
 
 - **The 99 languages apply to dictation.** Read-aloud is a separate catalog:
   Edge neural voices cover the locales Microsoft offers, and system voices
@@ -96,12 +107,16 @@ Audio stays local except for the optional Edge voice.
 
 ## Quick install
 
+Requires **OpenCode 2.6.1+** (use the current OpenCode release). On OpenCode
+2.5.x or older install `opencode-voice-dictation@0.24.5` instead.
+
 ```bash
-opencode plugin add opencode-voice-dictation
+opencode plugin add opencode-voice-dictation@latest
 ```
 
-Restart OpenCode Desktop or the TUI. The plugin is registered in the global
-`opencode.json` of the environment where you run the command.
+Approve the plugin in OpenCode Desktop (or **Settings → Extensions → Plugins →
+Reload**) and open the TUI again. The plugin is registered in the global
+`opencode.json(c)` of the environment where you run the command.
 
 Update:
 
@@ -109,8 +124,8 @@ Update:
 opencode plugin update opencode-voice-dictation
 ```
 
-You can also install it directly from the repository (the `dist/` bundle is
-committed):
+You can also install it directly from the repository (the Psychoscript GUI
+files under `gui/` are committed):
 
 ```bash
 opencode plugin add github:evious/opencode-voice-dictation
@@ -127,7 +142,7 @@ plugin can download the engine, model, and ffmpeg from its own settings.
 | **Linux Desktop** | `whisper.cpp` is the default engine. Open **Settings → Voice dictation**, press **Install ffmpeg** if needed, choose a model, press **Download engine**, then **Check**. |
 | **Windows TUI** | Open `/ajustes-voz` → **Motor de dictado** → `whisper.cpp`. Install ffmpeg, choose the microphone, and press **Install whisper.cpp**. Win+H remains the zero-setup option. |
 | **Linux TUI** | Open `/ajustes-voz` and check/install whisper.cpp and ffmpeg. The first `/dictado` also offers to download what is missing. |
-| **Nemotron (Desktop/TUI)** | Settings → Voice dictation → `Nemotron Streaming (local)` → **Download engine**. Desktop shows partial text while you speak; TUI transcribes in batch. |
+| **Nemotron (Desktop/TUI)** | Settings → Voice dictation → `Nemotron Streaming (local)` → **Download engine**. Desktop and TUI transcribe the recording on stop (batch). |
 | **macOS Desktop** | Install `ffmpeg` with `brew install ffmpeg`, grant microphone access, choose `Nemotron Streaming (local)`, and download the model. Apple Silicon uses Metal; Intel uses CPU. |
 
 **Desktop downloads only when you press the button.** The TUI offers a download
@@ -282,43 +297,62 @@ Full guide: [`docs/tui.md`](https://github.com/evious/opencode-voice-dictation/b
 
 ## Compatibility
 
-Tested with OpenCode Desktop **2.2.6** on Windows 11 and Ubuntu 24.04. macOS is
-covered by the CI build and uses Nemotron locally. The GUI plugin API is
-experimental (`gui-experimental`) and may change between OpenCode versions.
+The Desktop GUI is a Psychoscript plugin (`gui/plugin.toml`, contract `1.20`,
+CommonJS source loaded directly by OpenCode Desktop; no `.cjs` bundle). It was
+tested with OpenCode **2.6.1**. The GUI plugin API is experimental
+(`gui-experimental`) and may change between OpenCode versions.
+
+| Plugin version | OpenCode version | Desktop GUI format |
+|---|---|---|
+| `0.25.x` (current) | **2.6.1+** (recommended: current OpenCode) | Psychoscript `gui/plugin.toml` + CommonJS `.js` |
+| `0.24.x` (legacy) | 2.5.x or older | Electron bundle `dist/gui-experimental.cjs` |
+
+Prefer keeping OpenCode on its current version and updating the plugin. If you
+must stay on an older OpenCode (2.5.x or earlier), install the previous plugin
+line instead:
+
+```bash
+opencode plugin add opencode-voice-dictation@0.24.5
+```
+
+The server RPC part and the TUI part keep the same API; only the Desktop GUI
+entry changed (`./gui-experimental` now resolves to `gui/plugin.toml`).
 
 ## How it works
 
 ```
-┌─ Window (Solid) ──────────────────────────────┐
-│ ComposerPill 🎤  →  ctx.main(Dictation).start │
+┌─ Window half (gui/init.js) ───────────────────┐
+│ ComposerPill 🎤  →  toggle()                  │
 │         ↑                                     │
-│    "final" event  →  composer.insert(text)    │
+│    "final" event  →  Composer.InsertText      │
 └───────────────┬───────────────────────────────┘
-                │ Ipc (Electron main process)
+                │ host Process service
 ┌───────────────▼───────────────────────────────┐
-│ powershell.exe -File dictation-<hash>.ps1     │
+│ powershell.exe -EncodedCommand <script>       │
 │   System.Speech + DictationGrammar            │
 │   one JSON line per recognized phrase         │
 └───────────────────────────────────────────────┘
 ```
 
-The engine lives in Electron's `main` process because it needs
-`node:child_process`. The window only renders the state and writes the text.
+The GUI host has no DOM or Node APIs, so the window half uses OpenCode's
+`Process` service to supervise `powershell.exe`, `Audio` for capture and
+playback, `Server.RpcAsync` for the server RPCs, and `Store` for settings.
 
 With the default engine (`Windows Voice Typing`) the flow is shorter: the pill
-focuses the composer, the `main` process sends `Win+H` with `keybd_event`, and
-Windows writes directly into the field. The plugin does not transcribe or touch
-the text.
+focuses the composer, the host `Process` service sends `Win+H` with
+`keybd_event`, and Windows writes directly into the field. The plugin does not
+transcribe or touch the text.
 
-On Linux the flow is different: the window records with `getUserMedia` +
-`MediaRecorder`, sends the audio over RPC, and the server passes it to `ffmpeg`
-(16 kHz WAV) and to a local `whisper-server` that keeps the model loaded.
+On Linux and macOS the flow is different: the window captures audio through the
+host `Audio` service (16 kHz WAV on stop), sends it over RPC, and the server
+passes it to `ffmpeg` and to a local `whisper-server` that keeps the model
+loaded.
 
 ## Requirements
 
 **Windows**
 
-- OpenCode Desktop on **Windows 10/11**.
+- OpenCode Desktop **2.6.1+** on **Windows 10/11**.
 - Node.js 22 or newer to build (development only).
 - A **speech recognition language pack** installed:
   Settings → Time & language → Language & region → (language) → Options →
@@ -329,7 +363,7 @@ On Linux the flow is different: the window records with `getUserMedia` +
 
 **Linux (Ubuntu)**
 
-- OpenCode Desktop.
+- OpenCode Desktop **2.6.1+**.
 - **ffmpeg required**: it converts the WebM recording to WAV. The plugin detects
   it and offers **Install ffmpeg** in Settings; if it cannot, it shows the
   command. Manual install:
@@ -342,7 +376,7 @@ On Linux the flow is different: the window records with `getUserMedia` +
 
 **macOS**
 
-- OpenCode Desktop on macOS.
+- OpenCode Desktop **2.6.1+** on macOS.
 - **ffmpeg**:
   ```bash
   brew install ffmpeg
@@ -362,30 +396,27 @@ Add-Type -AssemblyName System.Speech
 
 ## Build
 
+There is no GUI bundle to build: OpenCode Desktop loads `gui/plugin.toml` and
+the CommonJS `.js` files under `gui/` directly. To develop:
+
 ```bash
 npm install
-npm run build
+npm run typecheck
+npm test
 ```
 
-It generates `dist/gui-experimental.cjs`. For development, `npm run dev`
-rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
+Run OpenCode Desktop with `--plugin-hot` to reload the GUI files on save, or
+press **Reload** in **Settings → Extensions → Plugins**.
 
 ## Manual install (development)
 
-1. On the Windows side, copy a folder containing:
+1. Copy the plugin folder with `package.json`, `src/` and `gui/` (including
+   `gui/plugin.toml`, `gui/init.js`, `gui/*.js` and `gui/icons/*.svg`). Run
+   `npm install` there if you use the local server engines (Edge TTS,
+   whisper.cpp, Nemotron).
 
-   ```
-   voice-dictation/
-   ├── package.json
-   ├── dist/gui-experimental.cjs
-   └── src/index.ts
-   ```
-
-   `node_modules` is not needed: the server part only imports types, and the
-   bundle uses the modules the app already provides.
-
-2. Add the folder to the desktop app's **global** `opencode.json`
-   (`C:\Users\<user>\.config\opencode\opencode.json`):
+2. Add the folder to the desktop app's **global** `opencode.json(c)`
+   (`C:\Users\<user>\.config\opencode\opencode.jsonc`):
 
    ```jsonc
    {
@@ -393,14 +424,17 @@ rebuilds on every change and OpenCode Desktop reloads the plugin on its own.
    }
    ```
 
-   The desktop app only reads GUI plugins from the global `opencode.json`, not
-   from `cli.json`.
+   The desktop app only reads GUI plugins from the global `opencode.json(c)`,
+   not from `cli.json`.
 
-3. Open **Settings → Extensions → Plugins** and check that `voice-dictation`
-   appears. If it does not, check the path and the app logs.
+3. Open **Settings → Extensions → Plugins** and press **Reload** if needed.
+   Check that `voice-dictation` appears and accept the enable prompt listing its
+   capabilities (`process`, `microphone`, `server-write`). If it does not appear,
+   check the path and the app logs. Restart OpenCode Desktop if it cached the
+   old `package.json` exports.
 
 > If you build in WSL, copy the folder to a Windows path. The app cannot load
-> the bundle from a Linux path.
+> the GUI part from a Linux path.
 
 ## Usage
 
@@ -533,22 +567,25 @@ The plugin works locally except for what you choose and what uses the network:
 
 On **Windows**, for dictation/read-aloud:
 
-- It writes a `dictation-<hash>.ps1` or `speak-<hash>.ps1` script to
-  `%TEMP%\opencode-voice-dictation`.
-- It runs `powershell.exe` with that script.
-- The script opens the microphone (`System.Speech`) and, for read-aloud, the
-  speaker.
+- The window half asks the host `Process` service (declared `process`
+  capability) to run `powershell.exe` with an encoded script
+  (`-EncodedCommand`); no `.ps1` file is written to disk by this version.
+- The script opens the microphone (`System.Speech`); read-aloud uses the host
+  `Audio` service.
+- The first time, OpenCode asks to enable the plugin and lists its source and
+  capabilities (`process`, `microphone`, `server-write`).
 
 That is why Windows and antivirus tools such as Kaspersky may ask for permission
 the first time: this is expected. Choose **Allow now** and check **Remember my
 choice**. If you block the microphone, you will see the “No microphone is
 available” message.
 
-On **Linux**, the app opens the microphone with `getUserMedia`; the
-browser/Electron may ask for permission the first time. The server only runs
-`ffmpeg` and the downloaded binary. If `ffmpeg` is missing and you press
-**Install ffmpeg**, it runs `pkexec`/`apt-get` with the system password dialog;
-the plugin never stores that password.
+On **Linux** and **macOS**, the app captures the microphone through the host
+`Audio` service (declared `microphone` capability); the OS may ask for
+permission the first time. The server only runs `ffmpeg` and the downloaded
+binary. If `ffmpeg` is missing and you press **Install ffmpeg**, it runs
+`pkexec`/`apt-get` with the system password dialog; the plugin never stores
+that password.
 
 ## Troubleshooting
 
@@ -561,7 +598,11 @@ the plugin never stores that password.
 | “Windows has no speech recognizer installed” | Same case: there is no speech language installed. |
 | “No microphone is available” | Check Settings → System → Sound → Input and the default microphone. |
 | The engine stops unexpectedly | Another process may be using the microphone in exclusive mode. Run the microphone test in Settings. |
-| The pill does not appear | Check that the plugin is in the global `opencode.json`, that the app runs on Windows/Linux, and that the plugin is loaded in Settings → Extensions → Plugins. |
+| The pills and Settings → Voice dictation disappeared after updating OpenCode | OpenCode 2.6+ no longer loads legacy Electron `.cjs` GUI bundles (`legacy Electron .cjs GUI bundle is no longer supported; migrate to Psychoscript plugin.toml` in `~/.local/share/opencode/log/opencode.log`). Update the plugin to 0.25+ and use OpenCode 2.6.1+; on OpenCode 2.5.x or older keep plugin `0.24.5`. |
+| The plugin does not appear in Settings → Extensions → Plugins | Check the global `opencode.json(c)` path and press **Reload**; restart OpenCode Desktop if it cached the old `package.json` export. |
+| The plugin is listed but did nothing | Accept the one-time enable prompt listing its capabilities (`process`, `microphone`, `server-write`), or turn its switch on in Settings → Extensions → Plugins. |
+| Nemotron no longer shows partial text while speaking on Desktop | The Psychoscript host capture returns audio on stop, so Desktop transcribes in batch like the TUI. |
+| My old Desktop settings/terms reset after updating | The GUI store backend changed from the Electron bridge to the Psychoscript host store; choose engine, microphone and terms again in Settings → Voice dictation. |
 | Nothing is transcribed | Raise the microphone input level and, with `System.Speech`, lower the minimum confidence to 0.2. |
 | “The system has no voices installed for read-aloud” | Install a system voice, or use Edge (online). The plugin tries Chromium voices and falls back to SAPI on Windows. |
 | Read-aloud cuts off or has no sound | Try “Test voice” in Settings; if it plays there, the problem is the app's output device. |
@@ -579,7 +620,7 @@ the plugin never stores that password.
 | Nemotron runtime does not load | Reinstall the plugin so the native `transcribe-cpp` package resolves. **For a local checkout, run `npm install` in the plugin folder and reload OpenCode.** On Windows install the VC++ 2015–2022 Redistributable. |
 | Nemotron uses CPU instead of the GPU | The Vulkan driver/loader is not available. Update the GPU driver; CPU still works. |
 | Dictation appears as “pasted N lines” or `[Pasted ~N lines]` | This is the TUI's paste summary. Set `"prompt": { "paste": "full" }` in `~/.config/opencode/cli.json` (Windows: `C:\Users\<user>\.config\opencode\cli.json`). It reloads live. |
-| The RPC returns 400 or Edge voices do not load | The server plugin did not load: Settings → Extensions → Plugins → **Reload**, or restart the service. |
+| The RPC returns 400 or Edge voices do not load | The server plugin did not load: Settings → Extensions → Plugins → **Reload**, or restart OpenCode. |
 | WhisperX asks for a Hugging Face token | Run `huggingface-cli login` and accept the terms of the `pyannote` VAD model. |
 
 Plugin errors are logged in the OpenCode Desktop log; the app's toasts show the
@@ -588,7 +629,13 @@ most important ones.
 ## Limitations
 
 - The GUI plugin API is **experimental** (`gui-experimental`) and may change
-  between OpenCode versions.
+  between OpenCode versions. Version 0.25+ targets the Psychoscript
+  `plugin.toml` contract (OpenCode 2.6.1+); older OpenCode (≤ 2.5.x) needs the
+  `0.24.x` plugin line.
+- The Psychoscript GUI half has no DOM: microphone capture returns the recording
+  when it stops, so Desktop transcribes whisper.cpp/WhisperX/Nemotron in batch
+  (no live partial text while speaking) and read-aloud uses the host `Audio`
+  service instead of browser `speechSynthesis`.
 - `System.Speech` does not add punctuation or capitalization automatically, and
   its accuracy is lower than Whisper or Windows 11 native dictation.
 - **Local WhisperX** requires WSL2, Python, CUDA, and an NVIDIA GPU. It is not
@@ -623,14 +670,15 @@ most important ones.
 - If you change sessions during dictation, the text is discarded with a warning
   so it is not written into the wrong session.
 
-Dictation lives in `src/gui` (Win+H and System.Speech) and in the server
-(`src/whisper` for WhisperX, `src/whispercpp` for Linux, and `src/edge.ts` for
-read-aloud). To add a new engine, see the next section.
+Dictation lives in `gui/dictation.js` (Win+H and System.Speech) and in the
+server (`src/whisper` for WhisperX, `src/whispercpp` for Linux, and
+`src/edge.ts` for read-aloud). To add a new engine, see the next section.
 
 ## Adding a new dictation engine
 
-The window already records audio (`getUserMedia` + `MediaRecorder`) and sends it
-over RPC to the server. That is reusable for any engine: local or cloud.
+The GUI already captures audio through the host `Audio.StartCaptureAsync`
+(16 kHz WAV) and sends it over RPC to the server. That is reusable for any
+engine: local or cloud.
 
 1. **RPC contract** (`src/rpc.ts`): add a
    `transcribe({ audio, mime, language, ... })` method, or one per engine.
@@ -638,11 +686,10 @@ over RPC to the server. That is reusable for any engine: local or cloud.
    provider from the server, never from the window.
 3. **Capabilities** (`src/index.ts`): add the engine to the list returned by
    `capabilities` so the window only offers it where it exists.
-4. **Settings** (`src/gui/settings.tsx`): add the engine to the selector and its
+4. **Settings** (`gui/settings.js`): add the engine to the selector and its
    fields (API key, language, model).
-5. **Window** (`src/gui/window.tsx`): route the engine mode to recording and the
-   RPC; insert with `composer.insert()` or copy with `ctx.system.copy()` if you
-   want to dictate into another app.
+5. **Window** (`gui/init.js`): route the engine mode to recording and the RPC;
+   insert with `Composer.InsertText()`.
 
 Planned providers:
 
@@ -694,22 +741,21 @@ src/
 │   │   └── playback.ts      ffplay/mpv and spd-say/espeak fallback
 │   └── windows/
 │       └── dictation.ts     ffmpeg/DirectShow recording and microphone list
-├── gui.tsx                  ./gui-experimental entry
-└── gui/
-    ├── definition.ts        os, stores, i18n es/en/pt/ru/zh/fr
-    ├── locales.ts           Russian, Chinese and French desktop copy
-    ├── i18n.ts              Plugin catalog translator and forced locale
-    ├── contract.ts          Ipc: dictation and read-aloud
-    ├── window.tsx           Pills, commands, and text insertion
-    ├── errors.ts            Extracts the real message from RPC errors
-    ├── recorder.ts          getUserMedia + MediaRecorder for WhisperX/whisper.cpp
-    ├── stream-recorder.ts   16 kHz PCM capture for Nemotron streaming
-    ├── main.ts              Win+H / System.Speech dictation and SAPI voice
-    ├── speak.ts             Markdown cleanup, chunking, Edge, and speechSynthesis
-    ├── settings.tsx         Settings page
-    └── engines/
-        ├── script.ts        PowerShell script for dictation
-        └── system-speech.ts Spawn, JSON parsing, diagnose, taskkill
+└── gui/                     Psychoscript Desktop GUI (0.25+, OpenCode 2.6.1+)
+    ├── plugin.toml          manifest: id, contract, capabilities, stores
+    ├── init.js              window half: pills, commands, settings page, dictation
+    ├── settings.js          declarative ui.* settings page
+    ├── speaker.js           read-aloud over the host Audio service
+    ├── dictation.js         Win+H / System.Speech via host Process service
+    ├── i18n.js              plugin catalog translator
+    ├── catalogs.js          es/en/pt/ru/zh/fr copy
+    ├── languages.js         speech/UI language catalogs
+    ├── terms.js             Whisper glossary helpers
+    ├── speech-text.js       Markdown cleanup and speech chunking
+    ├── voice-language.js    voice/language matching
+    ├── errors.js            RPC error message extraction
+    ├── base64.js            base64 + PowerShell UTF-16LE encoding
+    └── icons/               plugin SVG icons (mic, speaker, terms, ...)
 ```
 
 Guides:
@@ -726,13 +772,15 @@ Testing feedback, language pairs and feature ideas are welcome in
 For reproducible bugs, use the **Bug report** template; for ideas, use the
 **Feature request** template.
 
-`npm run typecheck` validates the types, `npm run build` generates the CJS
-bundle, and `npm test` runs the text, Windows TUI, Linux TUI, Nemotron, and smoke
-tests (`test/smoke.cjs`): it simulates the app host, a fake `powershell.exe`, the
-browser speech API, the Edge RPC, and the WhisperX/whisper.cpp/Nemotron recorders
-to check dictation, read-aloud, Markdown cleanup, pause, cancellation, fallback,
-platform engine switching, and errors. CI runs on Ubuntu, Windows, and macOS
-Intel; a manual `macOS ARM64` workflow validates Metal when a runner is available.
+`npm run typecheck` validates the TypeScript server/TUI types, and `npm test`
+runs the text, Windows TUI, Linux TUI, Nemotron, and GUI tests
+(`test/gui.cjs`): the GUI test loads `gui/init.js` against a fake Psychoscript
+host (`plugin.defineWindow`, `ui.*`, stores, `Process`, `Audio`, `Server.RpcAsync`,
+`Toast`, `Dialog`) and checks pills, commands, the settings page, Win+H,
+System.Speech, whisper.cpp/whisper.cpp WAV capture, Nemotron batch, Edge/system
+read-aloud, platform engine switching, and errors. CI runs on Ubuntu, Windows,
+and macOS Intel; a manual `macOS ARM64` workflow validates Metal when a runner is
+available.
 
 ## Publishing
 

@@ -5,6 +5,14 @@ const { tmpdir } = require("node:os")
 const ts = require("typescript")
 
 const root = join(__dirname, "..")
+
+// The fake ffmpeg below is a POSIX shell script, so this test only runs on
+// POSIX hosts (Linux, macOS, WSL). Native Windows cannot spawn the script.
+if (process.platform === "win32") {
+  console.log("ok - windows dictation POSIX fake ffmpeg tests skipped on native Windows")
+  process.exit(0)
+}
+
 const fakeDir = join(tmpdir(), "fake-ffmpeg-windows")
 const fake = join(fakeDir, "ffmpeg")
 

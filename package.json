@@ -1,7 +1,7 @@
 {
   "name": "opencode-voice-dictation",
-  "version": "0.24.5",
-  "description": "Offline voice dictation and read-aloud for OpenCode Desktop (Windows, Linux, macOS) and TUI",
+  "version": "0.25.0",
+  "description": "Offline voice dictation and read-aloud for OpenCode Desktop (2.6.1+, Windows, Linux, macOS) and TUI",
   "license": "MIT",
   "author": "Fran Carlos <francarlos803@gmail.com>",
   "homepage": "https://github.com/evious/opencode-voice-dictation#readme",
@@ -29,19 +29,19 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./gui-experimental": "./gui/plugin.toml",
     "./rpc": "./src/rpc.ts",
     "./tui": "./src/tui.ts"
   },
   "files": [
     "src",
-    "dist",
+    "gui",
     "README.md",
     "LICENSE",
     "docs"
   ],
   "dependencies": {
-    "@opencode/plugin": "2.2.6",
+    "@opencode/plugin": "^2.6.1",
     "msedge-tts": "^2.1.1",
     "transcribe-cpp": "^0.5.2"
   },
@@ -54,21 +54,15 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build",
-    "dev": "vite build --watch",
-    "test": "node test/speech-text.cjs && node test/windows-dictation.cjs && node test/languages.cjs && node test/gui-locales.cjs && node test/system-locale.cjs && node test/terms.cjs && node test/nemotron.cjs && node test/tui.cjs && node test/tui-linux.cjs && node test/smoke.cjs",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+    "test": "node test/speech-text.cjs && node test/windows-dictation.cjs && node test/languages.cjs && node test/gui.cjs && node test/system-locale.cjs && node test/terms.cjs && node test/nemotron.cjs && node test/tui.cjs && node test/tui-linux.cjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p gui/tsconfig.json",
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "devDependencies": {
-    "@opencode/theme": "^2.2.6",
     "@opentui/core": "^0.8.1",
     "@opentui/solid": "^0.8.1",
     "@types/node": "^24.0.0",
-    "effect": "4.1.0",
     "solid-js": "^1.9.17",
-    "typescript": "^5.9.0",
-    "vite": "^7.3.0",
-    "vite-plugin-solid": "^2.11.0"
+    "typescript": "^5.9.0"
   }
 }

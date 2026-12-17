@@ -25,13 +25,14 @@ model for its exact language list, so the selector only shows supported locales.
 Indonesian is not one of the 32 locales. For Indonesian dictation, use
 whisper.cpp or WhisperX.
 
-> Custom vocabulary is not used by Nemotron yet. Nemotron is tuned for live
-> streaming — speak and see partial text while you talk. The glossary is applied
-> to whisper.cpp and WhisperX only.
+> Custom vocabulary is not used by Nemotron yet. The glossary is applied to
+> whisper.cpp and WhisperX only. The current Psychoscript Desktop GUI and the
+> TUI transcribe in batch when you stop; the server keeps the streaming RPCs for
+> older clients.
 
 ## Requirements
 
-- **OpenCode Desktop** on Windows, Linux or macOS.
+- **OpenCode Desktop 2.6.1+** on Windows, Linux or macOS (plugin `0.24.x` for OpenCode 2.5.x or older).
 - **ffmpeg**. The plugin can install it with `winget` on Windows,
   `pkexec`/`apt-get` on Linux, or Homebrew on macOS.
 - **Windows**: Microsoft Visual C++ 2015–2022 Redistributable (x64), version
@@ -60,20 +61,19 @@ Linux:   ~/.local/share/opencode-voice-dictation/nemotron/
 macOS:   ~/Library/Application Support/opencode-voice-dictation/nemotron/
 ```
 
-## Desktop: live streaming
+## Desktop: batch transcription on stop
 
-With Nemotron selected, the Desktop plugin captures **16 kHz mono PCM** with Web
-Audio and sends chunks of 240, 480 or 1120 ms to the server. The server feeds them
-to the streaming session and returns:
+OpenCode Desktop **2.6.1+** loads the Psychoscript GUI (`gui/plugin.toml`). That
+host captures microphone audio through its supervised `Audio` service, which
+returns the recording (16 kHz mono WAV) when you stop. With Nemotron selected,
+the Desktop plugin sends that audio to the server's `nemotronTranscribe` RPC and
+inserts the text when it finishes, just like whisper.cpp and WhisperX.
 
-- `committed`: append-only stable text.
-- `tentative`: text that may still change.
-
-Committed text is inserted into the composer while you speak. When you stop, the
-final text is committed and the composer is focused.
-
-For lower latency, choose a smaller chunk. For potentially better accuracy,
-choose a larger chunk.
+Live partial text while speaking is not available with the Psychoscript capture
+API, so the old streaming path (`nemotronStart`/`nemotronFeed`/`nemotronStop`)
+is no longer used by the Desktop GUI; the server still exposes it for older
+clients on plugin `0.24.x`. The `chunkMs` selector remains in Settings for
+compatibility but does not change the batch result.
 
 ## TUI
 
