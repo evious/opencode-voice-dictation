@@ -42,6 +42,11 @@ module.exports = plugin.defineWindow((ctx) => {
   const Audio = ctx.GetService("Audio")
   const Process = ctx.GetService("Process")
   const Timeline = ctx.GetService("Timeline")
+  const Workspace = ctx.GetService("Workspace")
+  let DebugConsole
+  try {
+    DebugConsole = ctx.GetService("Console")
+  } catch {}
 
   const changed = ctx.CreateSignal()
   const touch = () => changed.Fire()
@@ -86,6 +91,10 @@ module.exports = plugin.defineWindow((ctx) => {
     language: "auto",
     chunkMs: 240,
   })
+  const piper = makeStore(StoreService.Value("piper", {}), {
+    python: "",
+    voice: "",
+  })
 
   const stores = [
     prefs,
@@ -96,6 +105,7 @@ module.exports = plugin.defineWindow((ctx) => {
     whisper,
     whisperCppPrefs,
     nemotron,
+    piper,
   ]
   for (const store of stores) store.changed.Connect(() => touch())
 
@@ -119,6 +129,16 @@ module.exports = plugin.defineWindow((ctx) => {
     return body
   }
 
+  const debugLog = (message) => {
+    const line = `[${new Date().toISOString()}] ${message}`
+    try {
+      if (DebugConsole && typeof DebugConsole.Log === "function") DebugConsole.Log(line)
+    } catch {}
+    try {
+      void rpc("debugLog", { message: line }).catch(() => {})
+    } catch {}
+  }
+
   const showToast = (variant, title, description, persistent, duration) => {
     Toast.Show({
       variant,
@@ -134,17 +154,27 @@ module.exports = plugin.defineWindow((ctx) => {
     touch()
   }
 
+  const recenterReading = (progress, highlight) => {
+    if (!progress || !progress.sessionId || !progress.messageId) return false
+    try {
+      return Timeline.ScrollToMessage(progress.sessionId, progress.messageId, { highlight: !!highlight })
+    } catch {
+      return false
+    }
+  }
+
   const speaker = createSpeaker({
     audio: Audio,
     toast: Toast,
     server: Server,
     sessions: Sessions,
     timeline: Timeline,
-    stores: { speech, tts },
+    stores: { speech, tts, piper },
     t,
     appLocale,
     changed,
     rpc,
+    debug: debugLog,
   })
 
   const settings = createSettings({
@@ -154,6 +184,8 @@ module.exports = plugin.defineWindow((ctx) => {
       audio: Audio,
       sessions: Sessions,
       processService: Process,
+      dialog: Dialog,
+      workspace: Workspace,
     },
     stores: {
       prefs,
@@ -164,6 +196,7 @@ module.exports = plugin.defineWindow((ctx) => {
       whisper,
       whispercpp: whisperCppPrefs,
       nemotron,
+      piper,
     },
     t,
     changed,
@@ -488,9 +521,11 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   const read = () => {
+    debugLog(`read() called speaking=${speaker.speaking()} engine=${engine.get().mode} tts=${tts.get().engine}`)
     if (whisperState === "recording") cancelLocal()
 
     if (speaker.speaking()) {
+      debugLog("read() cancels active read")
       speaker.cancel()
       return
     }
@@ -504,14 +539,18 @@ module.exports = plugin.defineWindow((ctx) => {
 
     void (async () => {
       try {
-        const text = await speaker.lastAssistantText()
-        if (!text.trim()) {
+        const message = await speaker.lastAssistantMessage()
+        debugLog(`read() message len=${message.text.length} session=${message.sessionId} messageId=${message.messageId}`)
+        if (!message.text.trim()) {
           showToast("default", t("read.title"), t("read.empty"))
           return
         }
-        const started = await speaker.speak(text)
+        if (message.messageId) recenterReading(message, true)
+        const started = await speaker.speak(message.text, message)
+        debugLog(`read() speak returned started=${started}`)
         if (!started) showToast("default", t("read.title"), t("read.empty"))
       } catch (cause) {
+        debugLog(`read() ERROR ${cause instanceof Error ? cause.stack || cause.message : String(cause)}`)
         showToast(
           "error",
           t("read.title"),
@@ -713,6 +752,211 @@ module.exports = plugin.defineWindow((ctx) => {
     order: 2,
     show: termsView,
     renderMenu: termsMenu,
+  })
+
+  let readingOverlayMinimized = false
+
+  const handleWordLink = (event) => {
+    const href = String((event && event.href) || "")
+    const match = /^voice-word:(\d+)$/.exec(href)
+    if (!match) return
+    const offset = Number(match[1])
+    debugLog(`word click seek offset=${offset}`)
+    void speaker.speakFromOffset(offset)
+  }
+
+  const readingOverlay = (view) => {
+    const progress = speaker.progress()
+    if (!progress || !progress.active || !progress.sessionId) return null
+    const blocks = Array.isArray(progress.blocks) && progress.blocks.length > 0 ? progress.blocks : [progress.text]
+    const fullText = progress.fullText || blocks.join(" ")
+    const wordStart = progress.wordStart
+    const wordEnd = progress.wordEnd
+    const hasWord = wordStart !== null && wordStart !== undefined
+    const currentPos = hasWord ? wordStart : progress.blockStarts[progress.index] || 0
+    const fallbackStart = progress.blockStarts[progress.index] || 0
+    const paused = speaker.paused()
+    const canPause = speaker.canPause()
+    const progressLabel = t("reading.overlay.progress", { index: progress.index + 1, total: progress.total })
+    const speed = speech.get().rate || 1
+    const changeRate = (rate) => {
+      speech.patch({ rate })
+      touch()
+      void speaker.speakFromOffset(hasWord ? wordStart : fallbackStart)
+    }
+    const pauseButton = ui.button({
+      text: paused ? t("read.resume") : t("read.pause"),
+      variant: "ghost",
+      disabled: !canPause || !speaker.speaking(),
+      onPress: () => speaker.togglePause(),
+    })
+    const recenterButton = ui.button({
+      text: t("reading.overlay.recenter"),
+      icon: "speaker",
+      variant: "ghost",
+      onPress: () => recenterReading(progress, true),
+    })
+    const minimizeButton = ui.button({
+      text: "—",
+      label: t("reading.overlay.minimize"),
+      variant: "ghost",
+      onPress: () => {
+        readingOverlayMinimized = true
+        touch()
+      },
+    })
+    const expandButton = ui.button({
+      text: "□",
+      label: t("reading.overlay.expand"),
+      variant: "ghost",
+      onPress: () => {
+        readingOverlayMinimized = false
+        touch()
+      },
+    })
+    const closeButton = ui.button({
+      text: "×",
+      label: t("read.stop"),
+      variant: "ghost",
+      onPress: () => speaker.cancel(),
+    })
+
+    if (readingOverlayMinimized) {
+      const words = Array.isArray(progress.words) ? progress.words : []
+      const word = words.find((item) => item.start <= currentPos && currentPos < item.end)
+      const snippet = word ? word.text : fullText.slice(currentPos, currentPos + 60)
+      return ui.col(
+        {
+          gap: 6,
+          pad: 8,
+          w: 256,
+          maxW: 280,
+          fill: "bg-strong",
+          border: "border-base",
+          borderWidth: 1,
+          radius: 10,
+        },
+        [
+          ui.row({ gap: 6, align: "center", justify: "between", w: "full" }, [
+            ui.text(t("reading.overlay.title"), { weight: "bold", size: 12 }),
+            ui.row({ gap: 4, align: "center" }, [
+              ui.text(progressLabel, { color: "text-muted", size: 11 }),
+              expandButton,
+              closeButton,
+            ]),
+          ]),
+          ui.text(snippet || progress.text, { wrap: true, w: "full", color: "accent", weight: "bold", size: 14, maxLines: 2 }),
+          ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [pauseButton]),
+        ],
+      )
+    }
+
+    const sentences = []
+    let sentenceStart = 0
+    for (let index = 0; index < fullText.length; index++) {
+      if (!/[.!?…\n]/.test(fullText[index])) continue
+      let end = index + 1
+      while (end < fullText.length && /[.!?…]/.test(fullText[end])) end++
+      while (end < fullText.length && /\s/.test(fullText[end])) end++
+      sentences.push({ start: sentenceStart, end })
+      sentenceStart = end
+      index = end - 1
+    }
+    if (sentenceStart < fullText.length) sentences.push({ start: sentenceStart, end: fullText.length })
+
+    const sentenceNodes = sentences.map(({ start, end }) => {
+      const text = fullText.slice(start, end)
+      const trailing = text.match(/\s*$/)?.[0]?.length || 0
+      const contentEnd = end - trailing
+      const active = hasWord && wordStart >= start && wordStart < end
+      const past = !active && contentEnd <= currentPos
+      const version = active ? `a:${wordStart}:${wordEnd}` : past ? "past" : "future"
+      return view.Memo(`sentence-${start}`, version, () => {
+        /** @type {any[]} */
+        const items = []
+        const matcher = /\S+|\s+/g
+        let match
+        while ((match = matcher.exec(text))) {
+          const token = match[0]
+          if (/^\s+$/.test(token)) {
+            items.push(token)
+            continue
+          }
+          const tokenStart = start + match.index
+          const tokenEnd = tokenStart + token.length
+          const isCurrent = hasWord && wordStart < tokenEnd && (wordEnd || wordStart + 1) > tokenStart
+          /** @type {any} */
+          const segment = { text: token, href: `voice-word:${tokenStart}` }
+          if (isCurrent) {
+            segment.bold = true
+            segment.color = "accent"
+            segment.underline = true
+          } else if (past || tokenEnd <= currentPos) {
+            segment.color = "text-muted"
+          } else {
+            segment.color = "text-base"
+          }
+          items.push(segment)
+        }
+        return ui.rich(items, {
+          wrap: true,
+          w: "full",
+          size: 14,
+          lineHeight: 24,
+          onLink: handleWordLink,
+        })
+      })
+    })
+
+    const speedButtons = [0.8, 1, 1.2, 1.5].map((value) => {
+      const active = Math.abs(Number(speed) - value) < 0.01
+      const label = `${String(value).replace(".", ",")}×`
+      return ui.button({
+        key: `speed-${value}`,
+        text: active ? `${label} ✓` : label,
+        variant: active ? "primary" : "ghost",
+        pressed: active,
+        onPress: () => changeRate(value),
+      })
+    })
+    return ui.col(
+      {
+        gap: 8,
+        pad: 12,
+        w: "30%",
+        minW: 340,
+        maxW: 560,
+        fill: "bg-strong",
+        border: "border-base",
+        borderWidth: 1,
+        radius: 10,
+      },
+      [
+        ui.row({ gap: 8, align: "center", justify: "between", w: "full" }, [
+          ui.text(t("reading.overlay.title"), { weight: "bold" }),
+          ui.row({ gap: 4, align: "center" }, [
+            ui.text(progressLabel, { color: "text-muted" }),
+            minimizeButton,
+            closeButton,
+          ]),
+        ]),
+        ui.col({ gap: 2, w: "full" }, sentenceNodes),
+        ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [
+          ui.text(t("reading.overlay.speed"), { color: "text-muted", size: 12 }),
+          ...speedButtons,
+        ]),
+        ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [
+          pauseButton,
+          recenterButton,
+        ]),
+      ],
+    )
+  }
+
+  ctx.AddSlot({
+    id: "voice-reading-overlay",
+    at: "window.overlay",
+    render: (view) => readingOverlay(view),
   })
 
   ctx.AddCommand({

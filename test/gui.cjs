@@ -69,14 +69,24 @@ function makeEditor(initial) {
   const Changed = makeSignal()
   let text = initial || ""
   let version = 0
+  let selection = { start: text.length, stop: text.length }
   return {
     Text: () => text,
     SetText(value) {
       text = String(value)
+      selection = { start: text.length, stop: text.length }
       version++
       Changed.Fire(text)
     },
     Version: () => version,
+    Selection: () => ({ ...selection }),
+    SetSelection(start, stop) {
+      selection = { start: Number(start) || 0, stop: Number(stop) || 0 }
+      version++
+    },
+    SelectAll() {
+      selection = { start: 0, stop: text.length }
+    },
     Changed,
     Insert(value) {
       this.SetText(text + value)
@@ -108,12 +118,28 @@ for (const name of [
   "settingsList",
   "dialogHeader",
   "tooltip",
+  "virtualList",
+  "rich",
 ]) {
   fakeUi[name] = (props, children) => ({
     type: name,
     props: props || {},
     children: Array.isArray(children) ? children : children === undefined ? [] : [children],
   })
+}
+
+fakeUi.rich = (items, props) => ({
+  type: "rich",
+  items: Array.isArray(items) ? items : [],
+  props: props || {},
+  children: [],
+})
+
+function collectType(node, type, output = []) {
+  if (!node || typeof node !== "object") return output
+  if (node.type === type) output.push(node)
+  for (const child of node.children || []) collectType(child, type, output)
+  return output
 }
 
 const fakePlugin = {
@@ -142,8 +168,28 @@ function collectRows(node, output = []) {
   return output
 }
 
+function findType(node, type) {
+  if (!node || typeof node !== "object") return undefined
+  if (node.type === type) return node
+  for (const child of node.children || []) {
+    const found = findType(child, type)
+    if (found) return found
+  }
+  return undefined
+}
+
+function findButton(node, text) {
+  if (!node || typeof node !== "object") return undefined
+  if (node.type === "button" && node.props.text === text) return node
+  for (const child of node.children || []) {
+    const found = findButton(child, text)
+    if (found) return found
+  }
+  return undefined
+}
+
 function makeHost(options = {}) {
-  const calls = { rpc: [], toasts: [], prompts: [], process: [], composer: {}, audio: {}, openedSettings: [] }
+  const calls = { rpc: [], toasts: [], prompts: [], confirms: [], process: [], composer: {}, audio: {}, openedSettings: [], pickedFiles: [], timelineScrolls: [], slots: [] }
   const services = {}
   const disposers = []
 
@@ -180,7 +226,7 @@ function makeHost(options = {}) {
       return {
         ok: true,
         json: {
-          data: [{ type: "assistant", content: [{ type: "text", text: "Hola desde el asistente." }] }],
+          data: [{ id: "msg_1", type: "assistant", content: [{ type: "text", text: options.assistantText || "Hola desde el asistente." }] }],
         },
       }
     },
@@ -203,6 +249,75 @@ function makeHost(options = {}) {
           break
         case "edgeVoices":
           output = [{ id: "es-ES-ElviraNeural", label: "Elvira", locale: "es-ES" }]
+          break
+        case "piperStatus":
+          output = { installed: true, python: "python", module: "piper_tts", version: "piper 1.0.0", error: "" }
+          break
+        case "piperVoices":
+          output = options.piperVoices || [
+            {
+              id: "es_ES-davefx-medium",
+              name: "Spanish (Spain) — davefx, medium",
+              locale: "es-ES",
+              gender: "male",
+              quality: "medium",
+              size: 63221984,
+              license: "CC0",
+              verified: true,
+              sourceUrl: "",
+              modelCardUrl: "",
+              installed: false,
+              custom: false,
+            },
+            {
+              id: "mi_voz",
+              name: "mi_voz",
+              locale: "es-MX",
+              gender: "custom",
+              quality: "custom",
+              size: 1000,
+              license: "User-provided",
+              verified: false,
+              sourceUrl: "",
+              modelCardUrl: "",
+              installed: true,
+              custom: true,
+            },
+          ]
+          break
+        case "piperInstallProgress":
+          output = { active: false, voice: "", received: 0, total: 0, error: "", message: "" }
+          break
+        case "piperInstallVoice":
+          output = { ok: true, voice: input.voice, error: "" }
+          break
+        case "piperSyncStatus":
+          output = options.piperSync || {
+            available: true,
+            localKind: "windows",
+            peerKind: "wsl",
+            localCount: 4,
+            peerCount: 1,
+            localOnly: ["a", "b", "c"],
+            peerOnly: ["d"],
+            localDir: "C:\\piper",
+            peerDir: "\\wsl.localhost\\Ubuntu\\home\\piper",
+          }
+          break
+        case "piperSyncVoices":
+          output = { ok: true, copiedToLocal: ["d"], copiedToPeer: ["a", "b", "c"], error: "" }
+          break
+        case "piperImportVoice":
+          output = { ok: true, voice: "mi_voz", error: "" }
+          break
+        case "piperDeleteVoice":
+          output = { ok: true, error: "" }
+          break
+        case "piperCancelInstall":
+          output = { ok: true }
+          break
+        case "piperSpeak":
+          output = Buffer.from("wav-bytes").toString("base64")
           break
         case "edgeSpeak":
           output = Buffer.from("mp3-bytes").toString("base64")
@@ -245,9 +360,21 @@ function makeHost(options = {}) {
       calls.prompts.push(spec)
       return options.promptValue === undefined ? "nuevo termino" : options.promptValue
     },
+    async ConfirmAsync(spec) {
+      calls.confirms.push(spec)
+      return options.confirmValue === undefined ? true : options.confirmValue
+    },
     Open() {},
     Close() {},
     IsOpen: () => false,
+  }
+
+  services.Workspace = {
+    async PickFileAsync(opts) {
+      calls.pickedFiles.push(opts || {})
+      if (options.pickFiles === null) return null
+      return options.pickFiles || ["C:\\voices\\mi_voz.onnx"]
+    },
   }
 
   let composerText = options.composerText || ""
@@ -373,8 +500,17 @@ function makeHost(options = {}) {
     },
   }
 
+  let activeMessage = null
   services.Timeline = {
-    Turns: () => options.turns || [{ id: "t1", role: "assistant", text: "Resumen del asistente." }],
+    Turns: () => options.turns || [{ id: "t1", role: "assistant", messageId: "msg_1", text: "Resumen del asistente." }],
+    ActiveMessage: () => activeMessage,
+    ScrollToMessage(sessionId, messageId, opts) {
+      calls.timelineScrolls.push({ sessionId, messageId, opts: opts || {} })
+      activeMessage = messageId
+      return true
+    },
+    Changed: makeSignal(),
+    ActiveMessageChanged: makeSignal(),
   }
 
   const disposersSignal = makeSignal()
@@ -410,6 +546,11 @@ function makeHost(options = {}) {
     AddSettingsPage(spec) {
       const contribution = { spec, Withdraw() {}, Refresh() {} }
       calls.settingsPage = contribution
+      return contribution
+    },
+    AddSlot(spec) {
+      const contribution = { spec, Withdraw() {}, Refresh() {} }
+      calls.slots.push(contribution)
       return contribution
     },
     Disposing: disposersSignal,
@@ -632,6 +773,232 @@ async function main() {
     for (const id of ["language", "confidence", "space", "focus", "terms-global", "terms-project", "terms-project-value"]) {
       assert(systemRows.includes(id), `missing system row ${id}`)
     }
+  })
+
+  await test("Piper settings install voices, import custom files and read WAV", async () => {
+    const host = await boot()
+    const spec = host.calls.settingsPage.spec
+    let tree = spec.render(view)
+    await flush(10)
+    tree = spec.render(view)
+
+    const engineRow = findRow(tree, "tts-engine")
+    assert(engineRow.children[0].props.options.some((option) => option.value === "piper"), "piper engine option")
+    engineRow.children[0].props.onChange({ value: "piper" })
+    await flush(10)
+    tree = spec.render(view)
+
+    for (const id of ["piper-status", "piper-sync", "piper-python", "piper-import", "piper-voice-es_ES-davefx-medium", "piper-voice-mi_voz"]) {
+      assert(findRow(tree, id), `missing piper row ${id}`)
+    }
+    const syncRow = findRow(tree, "piper-sync")
+    const confirmsBefore = host.calls.confirms.length
+    syncRow.children[0].props.onPress()
+    await flush(20)
+    assert(host.calls.confirms.length > confirmsBefore, "sync confirm missing")
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperSyncVoices"), "piperSyncVoices")
+
+    const installRow = findRow(tree, "piper-voice-es_ES-davefx-medium")
+    installRow.children[0].props.onPress()
+    await flush(20)
+    assert(host.calls.confirms.length >= 2, "pip install confirm missing")
+    assert(host.calls.confirms.some((confirm) => String(confirm.body || "").includes("CC0")), "license missing from confirm")
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperInstallVoice" && call.input.voice === "es_ES-davefx-medium"), "piperInstallVoice")
+
+    const importRow = findRow(tree, "piper-import")
+    importRow.children[0].props.onPress()
+    await flush(20)
+    assert(host.calls.pickedFiles.length === 1, "file picker not called")
+    assert(host.calls.pickedFiles[0].extensions.includes("onnx"), "onnx filter")
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperImportVoice"), "piperImportVoice")
+
+    const customRow = findRow(tree, "piper-voice-mi_voz")
+    customRow.children[0].props.onPress()
+    await flush(20)
+    assert(host.calls.confirms.length >= 3, "delete confirm missing")
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperDeleteVoice" && call.input.voice === "mi_voz"), "piperDeleteVoice")
+
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperSpeak" && call.input.voice === "mi_voz"), "piperSpeak")
+    assert(host.calls.audio.playBytes && host.calls.audio.playBytes.some((entry) => entry.mime === "audio/wav"), "WAV playback")
+  })
+
+  await test("Piper falls back to an installed voice when the reading language has no match", async () => {
+    const host = await boot({ locale: "en" })
+    const spec = host.calls.settingsPage.spec
+    let tree = spec.render(view)
+    await flush(10)
+    tree = spec.render(view)
+    findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
+    await flush(10)
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+    assert(host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "piperSpeak" && call.input.voice === "mi_voz"), "fallback piperSpeak missing")
+    assert(!host.calls.toasts.some((toast) => String(toast.description || "").includes("No Piper voices are installed")), "false no voices toast")
+  })
+
+  await test("Piper keeps the selected regional voice when reading language refreshes", async () => {
+    const voices = [
+      {
+        id: "es_ES-davefx-medium",
+        name: "Spanish (Spain) — davefx, medium",
+        locale: "es-ES",
+        gender: "male",
+        quality: "medium",
+        size: 63221984,
+        license: "CC0",
+        verified: true,
+        sourceUrl: "",
+        modelCardUrl: "",
+        installed: true,
+        custom: false,
+      },
+      {
+        id: "es_AR-daniela-high",
+        name: "Spanish (Argentina) — daniela, high",
+        locale: "es-AR",
+        gender: "female",
+        quality: "high",
+        size: 114199011,
+        license: "Unverified",
+        verified: false,
+        sourceUrl: "",
+        modelCardUrl: "",
+        installed: true,
+        custom: false,
+      },
+    ]
+    const host = await boot({ locale: "es", piperVoices: voices })
+    const spec = host.calls.settingsPage.spec
+    let tree = spec.render(view)
+    await flush(10)
+    tree = spec.render(view)
+    findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
+    await flush(10)
+    tree = spec.render(view)
+    findRow(tree, "voice").children[0].props.onChange({ value: "es_AR-daniela-high" })
+    await flush(5)
+    tree = spec.render(view)
+    assertEqual(findRow(tree, "voice").children[0].props.value, "es_AR-daniela-high", "voice selection")
+    findRow(tree, "tts-language").children[0].props.onChange({ value: "es" })
+    await flush(15)
+    tree = spec.render(view)
+    assertEqual(findRow(tree, "voice").children[0].props.value, "es_AR-daniela-high", "regional voice overwritten")
+  })
+
+  await test("Piper read shows the real server error", async () => {
+    const host = await boot({
+      rpc: {
+        piperSpeak: async () => ({ ok: false, error: "ValueError: missing voice file" }),
+      },
+    })
+    const spec = host.calls.settingsPage.spec
+    let tree = spec.render(view)
+    await flush(10)
+    tree = spec.render(view)
+    findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
+    await flush(10)
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+    assert(
+      host.calls.toasts.some((toast) => String(toast.description || "").includes("missing voice file")),
+      "real Piper error not shown",
+    )
+  })
+
+  await test("Piper prefetches the next chunk while the first is playing", async () => {
+    const words = Array.from({ length: 120 }, (_, index) => `palabra${index}`).join(" ")
+    const resolves = []
+    const host = await boot({
+      assistantText: `Primera frase. ${words}`,
+      playBytes: () => new Promise((resolve) => resolves.push(resolve)),
+    })
+    const spec = host.calls.settingsPage.spec
+    let tree = spec.render(view)
+    await flush(10)
+    tree = spec.render(view)
+    findRow(tree, "tts-engine").children[0].props.onChange({ value: "piper" })
+    await flush(10)
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+    const calls = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "piperSpeak")
+    assert(calls.length >= 2, `expected prefetch, got ${calls.length} piperSpeak calls`)
+    resolves[0](true)
+    await flush(30)
+    const after = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "piperSpeak")
+    assertEqual(after.length, 3, "prefetched Piper chunk should be reused, not synthesized twice")
+    read.run()
+    for (const resolve of resolves) resolve(false)
+  })
+
+  await test("reading scrolls to the message and shows the synchronized overlay", async () => {
+    const words = Array.from({ length: 120 }, (_, index) => `palabra${index}`).join(" ")
+    const resolves = []
+    const host = await boot({
+      assistantText: `Primera frase. ${words}`,
+      playBytes: () => new Promise((resolve) => resolves.push(resolve)),
+    })
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+
+    assert(host.calls.timelineScrolls.length >= 1, "ScrollToMessage not called")
+    assertEqual(host.calls.timelineScrolls[0].sessionId, "ses_1", "scroll session")
+    assertEqual(host.calls.timelineScrolls[0].messageId, "msg_1", "scroll message")
+    assert(host.calls.timelineScrolls[0].opts.highlight === true, "message not highlighted")
+
+    const slot = host.calls.slots.find((entry) => entry.spec.id === "voice-reading-overlay")
+    assert(slot, "reading overlay slot missing")
+    const overlay = slot.spec.render(view)
+    assert(overlay, "reading overlay not rendered")
+    const richNodes = collectType(overlay, "rich")
+    const richItems = richNodes.flatMap((node) => node.items || [])
+    const overlayText = richItems.map((item) => (typeof item === "string" ? item : item && item.text ? item.text : "")).join("")
+    assert(overlayText.includes("Primera") && overlayText.includes("palabra0"), "full text missing from overlay")
+    const highlighted = richItems.find((item) => item && item.underline === true && item.color === "accent")
+    assert(highlighted && highlighted.text.includes("Primera"), "current word should be visibly highlighted")
+    assert(findButton(overlay, "Pausar") || findButton(overlay, "Reanudar"), "pause control missing")
+    assert(findButton(overlay, "—"), "minimize control missing")
+    assert(findButton(overlay, "×"), "close control missing")
+    assert(findButton(overlay, "1× ✓"), "active speed should be marked")
+    assert(findButton(overlay, "1,2×"), "speed control missing")
+
+    const clickable = richItems.find((item) => item && item.text === "palabra0" && item.href)
+    assert(clickable, "word link missing from overlay")
+    const richWithLink = richNodes.find((node) => (node.items || []).some((item) => item && item.href === clickable.href))
+    richWithLink.props.onLink({ href: clickable.href })
+    await flush(40)
+    const afterClick = slot.spec.render(view)
+    assert(afterClick, "overlay should stay open after clicking a word")
+    const afterRich = collectType(afterClick, "rich")
+    const afterItems = afterRich.flatMap((node) => node.items || [])
+    const afterText = afterItems.map((item) => (typeof item === "string" ? item : item && item.text ? item.text : "")).join("")
+    assert(afterText.includes("Primera") && afterText.includes("palabra0"), "full transcript should be preserved after click")
+    const afterHighlight = afterItems.find((item) => item && item.underline === true && item.color === "accent")
+    assert(afterHighlight && afterHighlight.text === "palabra0", "click should seek to the clicked word")
+    assert(
+      host.calls.rpc.some((call) => call.kind === "rpc" && call.method === "debugLog" && String(call.input.message).includes("word click seek")),
+      "word click should be logged",
+    )
+
+    const minimize = findButton(afterClick, "—")
+    assert(minimize, "minimize control missing after click")
+    minimize.props.onPress()
+    await flush(5)
+    const minimized = slot.spec.render(view)
+    assert(minimized && minimized.props.w === 256, "minimized overlay should be compact")
+    assert(findButton(minimized, "□"), "expand control missing")
+    assert(findButton(minimized, "×"), "close control missing in minimized card")
+
+    findButton(minimized, "×").props.onPress()
+    await flush(20)
+    assertEqual(slot.spec.render(view), null, "overlay not cleared after close")
+    for (const resolve of resolves) resolve(false)
   })
 
   await test("local whisper.cpp dictation records WAV and inserts text", async () => {

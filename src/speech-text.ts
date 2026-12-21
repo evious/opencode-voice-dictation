@@ -73,3 +73,16 @@ export function chunkForSpeech(text: string, max = MAX_CHUNK): string[] {
   if (current) chunks.push(current)
   return chunks
 }
+
+/**
+ * Splits text for low-latency read-aloud: a short first chunk starts speaking
+ * quickly, then the rest is grouped into larger chunks that can be prefetched.
+ */
+export function streamChunks(text: string, firstMax = 180, restMax = 900): string[] {
+  const trimmed = String(text || "").trim()
+  if (!trimmed) return []
+  const first = chunkForSpeech(trimmed, firstMax)[0] || ""
+  if (!first) return []
+  const rest = trimmed.slice(first.length).trim()
+  return rest ? [first, ...chunkForSpeech(rest, restMax)] : [first]
+}

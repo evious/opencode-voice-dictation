@@ -25,6 +25,14 @@ const speechText = loadTs(join(root, "src", "speech-text.ts"))
 const state = {
   dictateCalls: 0,
   edgeCalls: [],
+  piperCalls: [],
+  piperInstallCalls: [],
+  piperSyncCalls: [],
+  piperVoices: [
+    { id: "es_ES-davefx-medium", name: "Spanish (Spain) — davefx, medium", locale: "es-ES", quality: "medium", size: 63221984, license: "CC0", verified: true, installed: true },
+    { id: "mi_voz", name: "mi_voz", locale: "es-MX", quality: "custom", size: 1000, license: "User-provided", verified: false, installed: true },
+    { id: "es_MX-claude-high", name: "Spanish (Mexico) — claude, high", locale: "es-MX", quality: "high", size: 63122309, license: "Unverified", verified: false, installed: false },
+  ],
   listCalls: [],
   playerCalls: [],
   sapiCalls: [],
@@ -51,6 +59,14 @@ const state = {
 function reset() {
   state.dictateCalls = 0
   state.edgeCalls = []
+  state.piperCalls = []
+  state.piperInstallCalls = []
+  state.piperSyncCalls = []
+  state.piperVoices = [
+    { id: "es_ES-davefx-medium", name: "Spanish (Spain) — davefx, medium", locale: "es-ES", quality: "medium", size: 63221984, license: "CC0", verified: true, installed: true },
+    { id: "mi_voz", name: "mi_voz", locale: "es-MX", quality: "custom", size: 1000, license: "User-provided", verified: false, installed: true },
+    { id: "es_MX-claude-high", name: "Spanish (Mexico) — claude, high", locale: "es-MX", quality: "high", size: 63122309, license: "Unverified", verified: false, installed: false },
+  ]
   state.listCalls = []
   state.playerCalls = []
   state.sapiCalls = []
@@ -94,8 +110,8 @@ const mocks = {
     },
   },
   "./tui/player.js": {
-    playMp3Base64(base64) {
-      const call = { base64, stopped: false, paused: 0, resumed: 0 }
+    playMp3Base64(base64, extension) {
+      const call = { base64, extension, stopped: false, paused: 0, resumed: 0 }
       state.playerCalls.push(call)
 
       let resolveDone
@@ -207,6 +223,33 @@ function makeContext(options = {}) {
         return "YXVkaW8="
       },
       edgeVoices: async () => state.voices,
+      piperSpeak: async (input) => {
+        state.piperCalls.push(input)
+        return "d2F2"
+      },
+      piperVoices: async () => state.piperVoices,
+      piperStatus: async (input) => ({ installed: true, python: input.python || "python", module: "piper_tts", version: "piper 1.0.0", error: "" }),
+      piperInstallVoice: async (input) => {
+        state.piperInstallCalls.push(input)
+        return { ok: true, voice: input.voice, error: "" }
+      },
+      piperImportVoice: async (input) => ({ ok: true, voice: input.modelPath, error: "" }),
+      piperDeleteVoice: async (input) => ({ ok: true, error: "" }),
+      piperSyncStatus: async () => ({
+        available: true,
+        localKind: "linux",
+        peerKind: "windows",
+        localCount: 1,
+        peerCount: 2,
+        localOnly: ["mi_voz"],
+        peerOnly: ["es_ES-davefx-medium"],
+        localDir: "/tmp/local",
+        peerDir: "/tmp/peer",
+      }),
+      piperSyncVoices: async (input) => {
+        state.piperSyncCalls.push(input)
+        return { ok: true, copiedToLocal: ["es_ES-davefx-medium"], copiedToPeer: ["mi_voz"], error: "" }
+      },
       capabilities: async () => ({ platform: "win32", engines: ["windows", "system", "whisper", "whispercpp", "nemotron"] }),
       whisperCppStatus: async () => ({
         installed: true,
@@ -474,6 +517,67 @@ async function run() {
 
     state.pendingResolve?.(false)
     await first
+    cleanup()
+  })
+
+  await test("reads the last assistant text with Piper WAV playback", async () => {
+    const h = makeContext({ engine: "piper", piperVoice: "mi_voz" })
+    h.setMessages({
+      data: [{ type: "assistant", content: [{ type: "text", text: "Hola desde Piper." }] }],
+      cursor: {},
+    })
+    const cleanup = definition.setup(h.context)
+    await command(h.layers, "read").run()
+
+    if (state.piperCalls.length !== 1) throw new Error(`piper calls ${state.piperCalls.length}`)
+    if (state.piperCalls[0].voice !== "mi_voz") throw new Error(`voice ${state.piperCalls[0].voice}`)
+    if (state.playerCalls.length !== 1) throw new Error("player not called")
+    if (state.playerCalls[0].extension !== "wav") throw new Error(`extension ${state.playerCalls[0].extension}`)
+    cleanup()
+  })
+
+  await test("prefetches the next Piper chunk while the first is playing", async () => {
+    const h = makeContext({ engine: "piper", piperVoice: "es_ES-davefx-medium" })
+    const words = Array.from({ length: 120 }, (_, index) => `palabra${index}`).join(" ")
+    h.setMessages({
+      data: [{ type: "assistant", content: [{ type: "text", text: `Primera frase. ${words}` }] }],
+      cursor: {},
+    })
+    state.playerMode = "pending"
+    const cleanup = definition.setup(h.context)
+    const reading = command(h.layers, "read").run()
+    await tick(30)
+
+    if (state.piperCalls.length < 2) throw new Error(`prefetch calls ${state.piperCalls.length}`)
+    cleanup()
+    state.pendingResolve?.(false)
+    await reading
+  })
+
+  await test("TUI settings download a Piper voice", async () => {
+    const h = makeContext({ engine: "piper" })
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["piperInstall", "es_MX-claude-high", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.piperInstallCalls.length !== 1) throw new Error(`install calls ${state.piperInstallCalls.length}`)
+    if (state.piperInstallCalls[0].voice !== "es_MX-claude-high") throw new Error("wrong voice")
+    if (state.storageSettings.piperVoice !== "es_MX-claude-high") throw new Error(`selected ${state.storageSettings.piperVoice}`)
+    cleanup()
+  })
+
+  await test("TUI settings synchronize Piper voices", async () => {
+    const h = makeContext({ engine: "piper" })
+    const cleanup = definition.setup(h.context)
+    state.selectQueue = ["piperSync", "done"]
+
+    await command(h.layers, "settings").run()
+
+    if (state.piperSyncCalls.length !== 1) throw new Error(`sync calls ${state.piperSyncCalls.length}`)
+    if (!h.toasts.some((toast) => toast.message.includes("sincronizadas"))) {
+      throw new Error(`toasts ${JSON.stringify(h.toasts)}`)
+    }
     cleanup()
   })
 

@@ -40,6 +40,216 @@ export const VoiceRpc = {
       },
       output: { type: "string" },
     },
+    piperStatus: {
+      input: {
+        type: "object",
+        properties: { python: { type: "string" } },
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          installed: { type: "boolean" },
+          python: { type: "string" },
+          module: { type: "string" },
+          version: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["installed", "python", "module", "version", "error"],
+        additionalProperties: false,
+      },
+    },
+    piperVoices: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            locale: { type: "string" },
+            gender: { type: "string" },
+            quality: { type: "string" },
+            size: { type: "number" },
+            license: { type: "string" },
+            verified: { type: "boolean" },
+            sourceUrl: { type: "string" },
+            modelCardUrl: { type: "string" },
+            installed: { type: "boolean" },
+            custom: { type: "boolean" },
+          },
+          required: [
+            "id",
+            "name",
+            "locale",
+            "gender",
+            "quality",
+            "size",
+            "license",
+            "verified",
+            "sourceUrl",
+            "modelCardUrl",
+            "installed",
+            "custom",
+          ],
+          additionalProperties: false,
+        },
+      },
+    },
+    piperInstallVoice: {
+      input: {
+        type: "object",
+        properties: {
+          voice: { type: "string" },
+          python: { type: "string" },
+        },
+        required: ["voice"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          voice: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["ok", "voice", "error"],
+        additionalProperties: false,
+      },
+    },
+    piperInstallProgress: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          active: { type: "boolean" },
+          voice: { type: "string" },
+          received: { type: "number" },
+          total: { type: "number" },
+          error: { type: "string" },
+          message: { type: "string" },
+        },
+        required: ["active", "voice", "received", "total", "error", "message"],
+        additionalProperties: false,
+      },
+    },
+    piperCancelInstall: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
+    piperImportVoice: {
+      input: {
+        type: "object",
+        properties: { modelPath: { type: "string" } },
+        required: ["modelPath"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          voice: { type: "string" },
+          error: { type: "string" },
+        },
+        required: ["ok", "voice", "error"],
+        additionalProperties: false,
+      },
+    },
+    piperDeleteVoice: {
+      input: {
+        type: "object",
+        properties: { voice: { type: "string" } },
+        required: ["voice"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, error: { type: "string" } },
+        required: ["ok", "error"],
+        additionalProperties: false,
+      },
+    },
+    piperSpeak: {
+      input: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          voice: { type: "string" },
+          rate: { type: "number" },
+          python: { type: "string" },
+        },
+        required: ["text", "voice", "rate"],
+        additionalProperties: false,
+      },
+      output: { type: "string" },
+    },
+    piperSyncStatus: {
+      input: { type: "object", additionalProperties: false },
+      output: {
+        type: "object",
+        properties: {
+          available: { type: "boolean" },
+          localKind: { type: "string" },
+          peerKind: { type: "string" },
+          localCount: { type: "number" },
+          peerCount: { type: "number" },
+          localOnly: { type: "array", items: { type: "string" } },
+          peerOnly: { type: "array", items: { type: "string" } },
+          localDir: { type: "string" },
+          peerDir: { type: "string" },
+        },
+        required: [
+          "available",
+          "localKind",
+          "peerKind",
+          "localCount",
+          "peerCount",
+          "localOnly",
+          "peerOnly",
+          "localDir",
+          "peerDir",
+        ],
+        additionalProperties: false,
+      },
+    },
+    piperSyncVoices: {
+      input: {
+        type: "object",
+        properties: { direction: { type: "string" } },
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: {
+          ok: { type: "boolean" },
+          copiedToLocal: { type: "array", items: { type: "string" } },
+          copiedToPeer: { type: "array", items: { type: "string" } },
+          error: { type: "string" },
+        },
+        required: ["ok", "copiedToLocal", "copiedToPeer", "error"],
+        additionalProperties: false,
+      },
+    },
+    debugLog: {
+      input: {
+        type: "object",
+        properties: { message: { type: "string" } },
+        required: ["message"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { ok: { type: "boolean" } },
+        required: ["ok"],
+        additionalProperties: false,
+      },
+    },
     whisperTranscribe: {
       input: {
         type: "object",

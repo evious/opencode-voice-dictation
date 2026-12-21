@@ -2,7 +2,7 @@ import { Plugin } from "@opencode/plugin/tui"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { VoiceRpc } from "./rpc.js"
-import { chunkForSpeech, cleanForSpeech } from "./speech-text.js"
+import { chunkForSpeech, cleanForSpeech, streamChunks } from "./speech-text.js"
 import { speakSapi } from "./sapi-speech.js"
 import { playMp3Base64 as playMp3Windows } from "./tui/player.js"
 import { insertIntoPrompt } from "./tui/insert.js"
@@ -56,6 +56,8 @@ type TuiSettings = {
   insert: string
   engine: string
   voice: string
+  piperVoice: string
+  piperPython: string
   rate: number
   skipCode: boolean
   locale: string
@@ -126,6 +128,8 @@ export default Plugin.define({
       insert: optionString("insert", "auto"),
       engine: optionString("engine", "edge"),
       voice: optionString("voice", DEFAULT_VOICE),
+      piperVoice: optionString("piperVoice", ""),
+      piperPython: optionString("piperPython", ""),
       rate: Math.max(0.5, Math.min(2, optionNumber("rate", DEFAULT_RATE))),
       skipCode: optionBoolean("skipCode", true),
       locale: UI_LOCALES.includes(optionString("locale", "auto") as never)
@@ -167,6 +171,24 @@ export default Plugin.define({
     const effectiveTerms = () => mergeTerms(projectTermsValue(), settings.terms)
 
     const chooseVoiceForLanguage = async (language: string) => {
+      if (settings.engine === "piper") {
+        let piperList: TuiVoice[] = []
+        try {
+          const result = (await rpc.piperVoices({})) as Array<{ id: string; name?: string; label?: string; locale?: string; installed?: boolean }>
+          piperList = result
+            .filter((voice) => voice.installed)
+            .map((voice) => ({ id: voice.id, label: voice.label || voice.name || voice.id, locale: voice.locale }))
+        } catch {
+          piperList = []
+        }
+        const picked = firstVoiceForLanguage(piperList, language)
+        if (!picked || picked.id === settings.piperVoice) return
+        await updateSettings((draft) => {
+          draft.piperVoice = picked.id
+        })
+        return
+      }
+
       let list: TuiVoice[] = []
 
       try {
@@ -677,33 +699,116 @@ export default Plugin.define({
           return
         }
 
+        if (settings.engine === "piper") {
+          let piperVoice = settings.piperVoice
+          if (!piperVoice) {
+            try {
+              const list = (await rpc.piperVoices({})) as Array<{ id: string; locale?: string; installed?: boolean }>
+              const installedVoices = list
+                .filter((voice) => voice.installed)
+                .map((voice) => ({ id: voice.id, label: voice.id, locale: voice.locale }))
+              piperVoice = firstVoiceForLanguage(installedVoices, voiceLocale())?.id || installedVoices[0]?.id || ""
+            } catch {
+              piperVoice = ""
+            }
+          }
+          if (!piperVoice) {
+            toast("No hay voces de Piper instaladas. Instálalas o impórtalas en Ajustes de Desktop.", "warning")
+            return
+          }
+          let piperFailed = false
+          let piperError = ""
+          const piperChunks = streamChunks(cleaned, 160, 320)
+          const synthPiper = async (text: string): Promise<{ audio?: string; error?: unknown }> => {
+            try {
+              const result = (await rpc.piperSpeak({
+                text,
+                voice: piperVoice,
+                rate: settings.rate,
+                python: settings.piperPython || "",
+              })) as string
+              if (typeof result !== "string" || result.length === 0) {
+                return { error: new Error("Piper returned no audio.") }
+              }
+              return { audio: result }
+            } catch (error) {
+              return { error }
+            }
+          }
+          let pendingPiper: Promise<{ audio?: string; error?: unknown }> | undefined = piperChunks.length
+            ? synthPiper(piperChunks[0] || "")
+            : undefined
+          for (let index = 0; index < piperChunks.length; index++) {
+            if (current !== generation) return
+            const currentPromise = pendingPiper
+            if (index + 1 < piperChunks.length) pendingPiper = synthPiper(piperChunks[index + 1] || "")
+            if (!currentPromise) break
+            const result = await currentPromise
+            if (current !== generation) return
+            if (!result.audio) {
+              piperFailed = true
+              piperError = errorMessage(result.error || "Piper returned no audio.")
+              break
+            }
+            const playback = await (isWin ? playMp3Windows(result.audio, "wav") : playMp3Linux(result.audio, "wav"))
+            active = playback
+            const ok = await playback.done
+            if (active === playback) active = undefined
+            if (current !== generation) return
+            if (!ok) {
+              piperFailed = true
+              break
+            }
+          }
+          if (piperFailed && current === generation) {
+            toast(
+              piperError
+                ? tr("No se pudo leer con Piper: {error}", { error: tr(piperError) })
+                : tr("No se pudo leer con Piper. Revisa la instalación y la voz."),
+              "error",
+            )
+          }
+          return
+        }
+
         let edgeFailed = false
         const readVoice =
           settings.voice ||
           firstVoiceForLanguage(FALLBACK_VOICES, voiceLocale())?.id ||
           "en-US-AriaNeural"
-        for (const chunk of chunkForSpeech(cleaned, MAX_EDGE_CHUNK)) {
-          if (current !== generation) return
-
-          let audio: string
+        const edgeChunks = streamChunks(cleaned, 220, MAX_EDGE_CHUNK)
+        const synthEdge = async (text: string): Promise<{ audio?: string; error?: unknown }> => {
           try {
             const result = (await rpc.edgeSpeak({
-              text: chunk,
+              text,
               voice: readVoice,
               rate: settings.rate,
             })) as string
-            if (typeof result !== "string" || result.length === 0) {
-              edgeFailed = true
-              break
-            }
-            audio = result
-          } catch {
+            if (typeof result !== "string" || result.length === 0) return { error: new Error("Edge returned no audio.") }
+            return { audio: result }
+          } catch (error) {
+            return { error }
+          }
+        }
+        let pendingEdge: Promise<{ audio?: string; error?: unknown }> | undefined = edgeChunks.length
+          ? synthEdge(edgeChunks[0] || "")
+          : undefined
+        for (let index = 0; index < edgeChunks.length; index++) {
+          if (current !== generation) return
+          const currentPromise = pendingEdge
+          if (index + 1 < edgeChunks.length) pendingEdge = synthEdge(edgeChunks[index + 1] || "")
+          if (!currentPromise) {
             edgeFailed = true
             break
           }
+          const result = await currentPromise
           if (current !== generation) return
+          if (!result.audio) {
+            edgeFailed = true
+            break
+          }
 
-          const playback = await (isWin ? playMp3Windows(audio) : playMp3Linux(audio))
+          const playback = await (isWin ? playMp3Windows(result.audio) : playMp3Linux(result.audio))
           active = playback
           const ok = await playback.done
           if (active === playback) active = undefined
@@ -842,11 +947,22 @@ export default Plugin.define({
           },
           { title: "Motor de lectura", value: "engine", description: settings.engine },
           { title: "Idioma de lectura", value: "readLanguage", description: settings.readLanguage === "auto" ? "Automático" : languageLabel(settings.readLanguage) },
-          { title: "Voz", value: "voice", description: settings.voice },
+          { title: "Voz", value: "voice", description: settings.engine === "piper" ? settings.piperVoice || "Automática" : settings.voice },
           { title: "Velocidad", value: "rate", description: `${settings.rate}×` },
           { title: "Omitir código", value: "skipCode", description: settings.skipCode ? "sí" : "no" },
           { title: "Ver texto completo al dictar", value: "paste", description: "Cómo mostrar todas las líneas" },
         )
+
+        if (settings.engine === "piper") {
+          options.push(
+            { title: "Comprobar Piper", value: "piperStatus", description: "Motor y ejecutable" },
+            { title: "Instalar voz de Piper", value: "piperInstall", description: "Descargar una voz del catálogo" },
+            { title: "Importar voz de Piper", value: "piperImport", description: "Ruta de un archivo .onnx" },
+            { title: "Eliminar voz de Piper", value: "piperDelete", description: "Borrar una voz instalada" },
+            { title: "Sincronizar voces de Piper", value: "piperSync", description: "Windows ↔ WSL" },
+            { title: "Python de Piper", value: "piperPython", description: settings.piperPython || "Automático" },
+          )
+        }
 
         if (localDictation) {
           if (nemotronDictation) {
@@ -1226,17 +1342,55 @@ export default Plugin.define({
             options: [
               { title: "Edge (online)", value: "edge" },
               { title: "Sistema (offline)", value: "system" },
+              { title: "Piper (offline)", value: "piper" },
             ],
           })
           if (value) {
             await updateSettings((draft) => {
               draft.engine = value
             })
+            if (value === "piper") await chooseVoiceForLanguage(voiceLocale())
           }
           continue
         }
 
         if (choice === "voice") {
+          if (settings.engine === "piper") {
+            let piperVoices: TuiVoice[] = []
+            try {
+              const result = (await rpc.piperVoices({})) as Array<{ id: string; name?: string; label?: string; locale?: string; installed?: boolean }>
+              piperVoices = result
+                .filter((voice) => voice.installed)
+                .map((voice) => ({ id: voice.id, label: voice.label || voice.name || voice.id, locale: voice.locale }))
+            } catch {
+              piperVoices = []
+            }
+            const currentVoice = piperVoices.find((voice) => voice.id === settings.piperVoice)
+            piperVoices = voicesForLanguage(piperVoices, voiceLocale())
+            if (currentVoice && !piperVoices.some((voice) => voice.id === currentVoice.id)) {
+              piperVoices.unshift({ ...currentVoice, label: `${currentVoice.label} ${tr("(actual)")}` })
+            }
+            if (piperVoices.length === 0) {
+              toast("No hay voces de Piper instaladas. Instálalas o impórtalas en Ajustes de Desktop.", "warning")
+              continue
+            }
+            const value = await ui.dialog.select({
+              title: "Voz de lectura",
+              current: settings.piperVoice,
+              options: piperVoices.map((voice) => ({
+                title: voice.label,
+                value: voice.id,
+                description: voice.id,
+              })),
+            })
+            if (value) {
+              await updateSettings((draft) => {
+                draft.piperVoice = value
+              })
+            }
+            continue
+          }
+
           let voices: TuiVoice[] = []
 
           try {
@@ -1397,6 +1551,249 @@ export default Plugin.define({
             }
           } catch (error) {
             toast(tr("No se pudo instalar ffmpeg: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "piperStatus") {
+          try {
+            const status = (await rpc.piperStatus({ python: settings.piperPython || "" })) as {
+              installed: boolean
+              python: string
+              module: string
+              version: string
+              error: string
+            }
+            await ui.dialog.alert({
+              title: "Piper",
+              message: [
+                tr("Motor: {state}", { state: status.installed ? tr("instalado") : tr("no instalado") }),
+                tr("Python: {python}", { python: status.python || "—" }),
+                tr("Módulo: {module}", { module: status.module || "—" }),
+                tr("Versión: {version}", { version: status.version || "—" }),
+                tr("Error: {error}", { error: status.error || "—" }),
+              ].join("\n"),
+            })
+          } catch (error) {
+            toast(tr("No se pudo comprobar Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "piperPython") {
+          const value = await ui.dialog.prompt({
+            title: "Python de Piper",
+            description: "Comando o ruta de Python para ejecutar Piper. Déjalo vacío para python3/python.",
+            placeholder: "python3",
+            value: settings.piperPython || "",
+          })
+          if (value !== undefined) {
+            await updateSettings((draft) => {
+              draft.piperPython = value.trim()
+            })
+          }
+          continue
+        }
+
+        if (choice === "piperInstall") {
+          let voices: Array<{
+            id: string
+            name?: string
+            locale?: string
+            quality?: string
+            size?: number
+            license?: string
+            verified?: boolean
+            installed?: boolean
+          }> = []
+          try {
+            voices = (await rpc.piperVoices({})) as typeof voices
+          } catch (error) {
+            toast(tr("No se pudo listar las voces de Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+            continue
+          }
+          const available = voices.filter((voice) => !voice.installed)
+          if (available.length === 0) {
+            await ui.dialog.alert({
+              title: "Piper",
+              message: "Todas las voces de Piper del catálogo ya están instaladas.",
+            })
+            continue
+          }
+          const picked = await ui.dialog.select({
+            title: "Instalar voz de Piper",
+            options: available.map((voice) => ({
+              title: voice.name || voice.id,
+              value: voice.id,
+              description: `${voice.locale || "—"} · ${voice.quality || "—"} · ${voice.license || "—"}`,
+            })),
+          })
+          if (!picked) continue
+          const voice = available.find((item) => item.id === picked)
+          if (!voice) continue
+          const size = voice.size && voice.size > 0 ? `${Math.round(voice.size / (1024 * 1024))} MB` : "—"
+          const message = voice.verified
+            ? tr("¿Descargar {name} (aprox. {size})? Licencia: {license}. Conserva el MODEL_CARD.", {
+                name: voice.name || voice.id,
+                size,
+                license: voice.license || "—",
+              })
+            : tr(
+                "¿Descargar {name} (aprox. {size})? AVISO: licencia no verificada ({license}). Confirma que aceptas el riesgo y conservarás el MODEL_CARD.",
+                { name: voice.name || voice.id, size, license: voice.license || "—" },
+              )
+          const accepted = await ui.dialog.confirm({
+            title: "Piper",
+            message,
+            label: { confirm: "Instalar", cancel: "Cancelar" },
+          })
+          if (!accepted) continue
+          toast(tr("Descargando voz de Piper: {name}", { name: voice.name || voice.id }), "info")
+          try {
+            const result = (await rpc.piperInstallVoice({
+              voice: voice.id,
+              python: settings.piperPython || "",
+            })) as { ok: boolean; voice: string; error: string }
+            if (result.ok) {
+              if (!settings.piperVoice) {
+                await updateSettings((draft) => {
+                  draft.piperVoice = result.voice || voice.id
+                })
+              }
+              toast(tr("Voz de Piper instalada: {name}", { name: result.voice || voice.id }), "success")
+            } else {
+              toast(tr("No se pudo instalar la voz de Piper: {error}", { error: result.error }), "error")
+            }
+          } catch (error) {
+            toast(tr("No se pudo instalar la voz de Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "piperImport") {
+          const value = await ui.dialog.prompt({
+            title: "Importar voz de Piper",
+            description: "Ruta del archivo .onnx. El .onnx.json debe estar en la misma carpeta.",
+            placeholder: "/ruta/voz.onnx",
+            value: "",
+          })
+          if (!value || !value.trim()) continue
+          try {
+            const result = (await rpc.piperImportVoice({ modelPath: value.trim() })) as {
+              ok: boolean
+              voice: string
+              error: string
+            }
+            if (result.ok) {
+              if (!settings.piperVoice) {
+                await updateSettings((draft) => {
+                  draft.piperVoice = result.voice || ""
+                })
+              }
+              toast(tr("Voz de Piper importada: {name}", { name: result.voice || "Piper" }), "success")
+            } else {
+              toast(tr("No se pudo importar la voz de Piper: {error}", { error: result.error }), "error")
+            }
+          } catch (error) {
+            toast(tr("No se pudo importar la voz de Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "piperDelete") {
+          let voices: Array<{ id: string; name?: string; installed?: boolean }> = []
+          try {
+            voices = (await rpc.piperVoices({})) as typeof voices
+          } catch (error) {
+            toast(tr("No se pudo listar las voces de Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+            continue
+          }
+          const installedVoices = voices.filter((voice) => voice.installed)
+          if (installedVoices.length === 0) {
+            toast("No hay voces de Piper instaladas. Instálalas o impórtalas en Ajustes de Desktop.", "warning")
+            continue
+          }
+          const picked = await ui.dialog.select({
+            title: "Eliminar voz de Piper",
+            options: installedVoices.map((voice) => ({
+              title: voice.name || voice.id,
+              value: voice.id,
+              description: voice.id,
+            })),
+          })
+          if (!picked) continue
+          const accepted = await ui.dialog.confirm({
+            title: "Eliminar voz de Piper",
+            message: tr("¿Eliminar la copia instalada de {name}?", { name: picked }),
+            label: { confirm: "Eliminar", cancel: "Cancelar" },
+          })
+          if (!accepted) continue
+          try {
+            const result = (await rpc.piperDeleteVoice({ voice: picked })) as { ok: boolean; error: string }
+            if (result.ok) {
+              if (settings.piperVoice === picked) {
+                await updateSettings((draft) => {
+                  draft.piperVoice = ""
+                })
+              }
+              toast("Voz de Piper eliminada.", "success")
+            } else {
+              toast(tr("No se pudo eliminar la voz de Piper: {error}", { error: result.error }), "error")
+            }
+          } catch (error) {
+            toast(tr("No se pudo eliminar la voz de Piper: {error}", { error: tr(errorMessage(error)) }), "error")
+          }
+          continue
+        }
+
+        if (choice === "piperSync") {
+          try {
+            const status = (await rpc.piperSyncStatus({})) as {
+              available: boolean
+              localKind: string
+              peerKind: string
+              localCount: number
+              peerCount: number
+              localOnly: string[]
+              peerOnly: string[]
+            }
+            if (!status.available) {
+              await ui.dialog.alert({
+                title: "Sincronizar voces de Piper",
+                message: "No se detectan las carpetas de voces Piper de Windows y WSL.",
+              })
+              continue
+            }
+            const localName = status.localKind === "wsl" ? "WSL" : status.localKind === "windows" ? "Windows" : status.localKind
+            const peerName = status.peerKind === "wsl" ? "WSL" : status.peerKind === "windows" ? "Windows" : status.peerKind
+            const toLocal = (status.peerOnly || []).length
+            const toPeer = (status.localOnly || []).length
+            if (toLocal === 0 && toPeer === 0) {
+              toast("Todas las voces de Piper ya están sincronizadas.", "success")
+              continue
+            }
+            const accepted = await ui.dialog.confirm({
+              title: "Sincronizar voces de Piper",
+              message: tr(
+                "¿Copiar {toLocal} voz/voces que faltan en {local} y {toPeer} en {peer}? No se sobrescriben las voces existentes.",
+                { toLocal, toPeer, local: localName, peer: peerName },
+              ),
+              label: { confirm: "Sincronizar", cancel: "Cancelar" },
+            })
+            if (!accepted) continue
+            const result = (await rpc.piperSyncVoices({ direction: "both" })) as {
+              ok: boolean
+              copiedToLocal: string[]
+              copiedToPeer: string[]
+              error: string
+            }
+            if (result.ok) {
+              toast("Voces de Piper sincronizadas.", "success")
+            } else {
+              toast(tr("No se pudieron sincronizar las voces: {error}", { error: result.error }), "error")
+            }
+          } catch (error) {
+            toast(tr("No se pudieron sincronizar las voces: {error}", { error: tr(errorMessage(error)) }), "error")
           }
           continue
         }

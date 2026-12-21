@@ -56,6 +56,8 @@ const state = {
   nemotronCalls: [],
   insertCalls: [],
   edgeCalls: [],
+  piperCalls: [],
+  piperVoices: [{ id: "es_ES-davefx-medium", name: "Spanish (Spain) — davefx, medium", locale: "es-ES", installed: true }],
   listCalls: [],
   playerCalls: [],
   speakCalls: [],
@@ -104,6 +106,8 @@ function reset() {
   state.nemotronCalls = []
   state.insertCalls = []
   state.edgeCalls = []
+  state.piperCalls = []
+  state.piperVoices = [{ id: "es_ES-davefx-medium", name: "Spanish (Spain) — davefx, medium", locale: "es-ES", installed: true }]
   state.listCalls = []
   state.playerCalls = []
   state.speakCalls = []
@@ -194,8 +198,8 @@ const mocks = {
     },
   },
   "./tui/linux/playback.js": {
-    async playMp3Base64(base64) {
-      const call = { base64, stopped: false, paused: 0, resumed: 0 }
+    async playMp3Base64(base64, extension) {
+      const call = { base64, extension, stopped: false, paused: 0, resumed: 0 }
       state.playerCalls.push(call)
 
       let resolveDone
@@ -295,6 +299,11 @@ function makeContext(options = {}) {
       state.voiceCalls++
       return state.voices
     },
+    piperSpeak: async (input) => {
+      state.piperCalls.push(input)
+      return "d2F2"
+    },
+    piperVoices: async () => state.piperVoices,
     uiSettings: async () => ({ locale: "auto" }),
     setUiLocale: async (input) => ({ locale: input.locale }),
   }
@@ -501,6 +510,19 @@ async function run() {
 
     if (state.ffmpegInstallCalls !== 1) throw new Error(`ffmpeg installs ${state.ffmpegInstallCalls}`)
     if (state.recordStarts.length !== 1) throw new Error("recording did not start after ffmpeg install")
+    cleanup()
+  })
+
+  await test("reads the last assistant message with Piper on Linux", async () => {
+    const h = makeContext({ engine: "piper", piperVoice: "es_ES-davefx-medium" })
+    h.setMessages(assistantMessage("Hola desde Piper en Linux."))
+    const cleanup = definition.setup(h.context)
+
+    await command(h.layers, "read").run()
+
+    if (state.piperCalls.length !== 1) throw new Error(`piper calls ${state.piperCalls.length}`)
+    if (state.playerCalls.length !== 1) throw new Error("player not called")
+    if (state.playerCalls[0].extension !== "wav") throw new Error(`extension ${state.playerCalls[0].extension}`)
     cleanup()
   })
 

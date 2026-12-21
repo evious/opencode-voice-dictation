@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.cleanForSpeech = cleanForSpeech;
 exports.chunkForSpeech = chunkForSpeech;
+exports.streamChunks = streamChunks;
 const MAX_CHUNK = 250;
 /** Turns Markdown into something worth hearing. */
 function cleanForSpeech(text, skipCode) {
@@ -72,4 +73,18 @@ function chunkForSpeech(text, max = MAX_CHUNK) {
     if (current)
         chunks.push(current);
     return chunks;
+}
+/**
+ * Splits text for low-latency read-aloud: a short first chunk starts speaking
+ * quickly, then the rest is grouped into larger chunks that can be prefetched.
+ */
+function streamChunks(text, firstMax = 180, restMax = 900) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed)
+        return [];
+    const first = chunkForSpeech(trimmed, firstMax)[0] || "";
+    if (!first)
+        return [];
+    const rest = trimmed.slice(first.length).trim();
+    return rest ? [first, ...chunkForSpeech(rest, restMax)] : [first];
 }

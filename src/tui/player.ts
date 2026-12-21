@@ -93,13 +93,13 @@ function killTree(child: ChildProcess) {
   killer.on("error", () => child.kill())
 }
 
-export function playMp3Base64(base64: string): Playback {
+export function playMp3Base64(base64: string, extension = "mp3"): Playback {
   if (process.platform !== "win32") {
     return { stop() {}, done: Promise.resolve(false) }
   }
 
   const id = randomUUID()
-  const file = join(workDir(), `speech-${id}.mp3`)
+  const file = join(workDir(), `speech-${id}.${extension}`)
   const script = join(workDir(), `speech-${id}.ps1`)
   const control = join(workDir(), `speech-${id}.ctl`)
   writeFileSync(file, Buffer.from(base64, "base64"))

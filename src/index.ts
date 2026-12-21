@@ -1,3 +1,6 @@
+import { appendFileSync, mkdirSync } from "node:fs"
+import { homedir } from "node:os"
+import { dirname, join } from "node:path"
 import { Plugin } from "@opencode/plugin"
 import { listEdgeVoices, synthesizeEdge } from "./edge.js"
 import {
@@ -12,6 +15,19 @@ import {
   NemotronEngine,
   nemotronInstallProgress,
 } from "./nemotron/server.js"
+import {
+  cancelPiperInstall,
+  deletePiperVoice,
+  disposePiperWorkers,
+  importPiperVoice,
+  installPiperVoice,
+  listPiperVoices,
+  piperInstallProgress,
+  piperStatus,
+  piperSyncStatus,
+  syncPiperVoices,
+  synthesizePiper,
+} from "./piper/server.js"
 import { VoiceRpc } from "./rpc.js"
 import { WhisperEngine } from "./whisper/server.js"
 import {
@@ -95,6 +111,34 @@ export default Plugin.define({
         const bases = new Set(loaded.map((locale) => baseLanguage(locale)))
         return SPEECH_LANGUAGES.filter((language) => bases.has(language.code))
       },
+      piperStatus: async (input) => piperStatus((input as { python?: string }).python),
+      piperVoices: async () => listPiperVoices(),
+      piperInstallVoice: async (input) => {
+        const value = input as { voice: string; python?: string }
+        return installPiperVoice(value.voice, value.python)
+      },
+      piperInstallProgress: async () => piperInstallProgress(),
+      piperCancelInstall: async () => cancelPiperInstall(),
+      piperImportVoice: async (input) => importPiperVoice((input as { modelPath: string }).modelPath),
+      piperDeleteVoice: async (input) => deletePiperVoice((input as { voice: string }).voice),
+      piperSpeak: async (input) =>
+        synthesizePiper(input as { text: string; voice: string; rate: number; python?: string }),
+      debugLog: async (input) => {
+        const message = (input as { message: string }).message
+        console.log(`[voice-dictation-debug] ${message}`)
+        try {
+          const base =
+            process.platform === "win32"
+              ? process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local")
+              : join(homedir(), ".local", "share")
+          const file = join(base, "opencode-voice-dictation", "voice-debug.log")
+          mkdirSync(dirname(file), { recursive: true })
+          appendFileSync(file, `${message}\n`, "utf8")
+        } catch {}
+        return { ok: true }
+      },
+      piperSyncStatus: async () => piperSyncStatus(),
+      piperSyncVoices: async (input) => syncPiperVoices(input as { direction?: string }),
       edgeVoices: async () => listEdgeVoices(),
       edgeSpeak: async (input) => {
         const { text, voice, rate } = input as { text: string; voice: string; rate: number }
@@ -148,6 +192,7 @@ export default Plugin.define({
     })
 
     return () => {
+      disposePiperWorkers()
       whisper.stop()
       whisperCpp.stop()
       nemotron.dispose()

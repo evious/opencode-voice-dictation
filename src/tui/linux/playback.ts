@@ -102,12 +102,12 @@ function startPlayer(candidate: PlayerCandidate, file: string): Promise<LinuxPla
  * ffplay ships with ffmpeg (already required by whisper.cpp); mpv and cvlc are
  * optional fallbacks. SIGSTOP/SIGCONT give pause/resume without extra IPC.
  */
-export async function playMp3Base64(base64: string): Promise<LinuxPlayback> {
+export async function playMp3Base64(base64: string, extension = "mp3"): Promise<LinuxPlayback> {
   if (process.platform !== "linux") {
     return { stop() {}, done: Promise.resolve(false) }
   }
 
-  const file = join(workDir(), `speech-${randomUUID()}.mp3`)
+  const file = join(workDir(), `speech-${randomUUID()}.${extension}`)
   writeFileSync(file, Buffer.from(base64, "base64"))
 
   const candidates: PlayerCandidate[] = [

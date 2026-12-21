@@ -48,10 +48,11 @@ function platformFromApp(value) {
  */
 function createSettings(deps) {
   const { ctx, ui, services, stores, t, changed, rpc, speaker, diagnose, sendWinH, appLocale, toast } = deps
-  const { audio, sessions, processService } = services
-  const { prefs, speech, recorder, tts, engine, whisper, whispercpp: whisperCppPrefs, nemotron } = stores
+  const { audio, sessions, processService, dialog, workspace } = services
+  const { prefs, speech, recorder, tts, engine, whisper, whispercpp: whisperCppPrefs, nemotron, piper } = stores
 
   const pythonEditor = ctx.CreateEditor(whisper.get().python || "")
+  const piperPythonEditor = ctx.CreateEditor(piper.get().python || "")
   const globalTermsEditor = ctx.CreateEditor(prefs.get().terms || "")
   const projectTermsEditor = ctx.CreateEditor("")
 
@@ -66,6 +67,14 @@ function createSettings(deps) {
     nemotronBusy: false,
     nemotronCheckBusy: false,
     nemotronStatus: undefined,
+    piperBusy: false,
+    piperCheckBusy: false,
+    piperImportBusy: false,
+    piperStatus: undefined,
+    piperVoices: [],
+    piperSync: undefined,
+    piperSyncBusy: false,
+    piperProgress: undefined,
     whisperCppProgress: undefined,
     nemotronProgress: undefined,
     ffmpeg: undefined,
@@ -153,6 +162,230 @@ function createSettings(deps) {
       }),
     ])
     touch()
+  }
+
+  const readPiperStatus = async () => {
+    const status = await rpc("piperStatus", { python: piper.get().python || "" }, { timeout: 30 })
+    state.piperStatus = status
+    touch()
+    return status
+  }
+
+  const readPiperVoices = async () => {
+    try {
+      const list = await rpc("piperVoices", {})
+      state.piperVoices = Array.isArray(list) ? list : []
+    } catch {
+      state.piperVoices = []
+    }
+    touch()
+    return state.piperVoices
+  }
+
+  const readPiperSync = async () => {
+    try {
+      const value = await rpc("piperSyncStatus", {})
+      state.piperSync = value && typeof value === "object" ? value : undefined
+    } catch {
+      state.piperSync = undefined
+    }
+    touch()
+    return state.piperSync
+  }
+
+  const refreshPiper = async () => {
+    await Promise.allSettled([readPiperStatus(), readPiperVoices(), readPiperSync()])
+  }
+
+  const syncPiperVoices = async () => {
+    const status = state.piperSync
+    if (!status || !status.available) {
+      showToast("default", t("piper.section"), t("piper.sync.unavailable"))
+      return
+    }
+    const peerName = status.peerKind === "wsl" ? "WSL" : status.peerKind === "windows" ? "Windows" : status.peerKind
+    const localName = status.localKind === "wsl" ? "WSL" : status.localKind === "windows" ? "Windows" : status.localKind
+    const toLocal = Array.isArray(status.peerOnly) ? status.peerOnly.length : 0
+    const toPeer = Array.isArray(status.localOnly) ? status.localOnly.length : 0
+    if (toLocal === 0 && toPeer === 0) {
+      showToast("success", t("piper.section"), t("piper.sync.none"))
+      return
+    }
+    const body = t("piper.sync.confirm", {
+      local: localName,
+      peer: peerName,
+      toLocal,
+      toPeer,
+    })
+    const confirmed =
+      dialog && typeof dialog.ConfirmAsync === "function"
+        ? await dialog.ConfirmAsync({
+            title: t("piper.sync.button"),
+            body,
+            confirmLabel: t("piper.sync.button"),
+          })
+        : true
+    if (!confirmed) return
+    state.piperSyncBusy = true
+    touch()
+    try {
+      const result = await rpc("piperSyncVoices", { direction: "both" }, { timeout: 300 })
+      if (result && result.ok) {
+        showToast("success", t("piper.section"), t("piper.sync.ok"))
+        await refreshPiper()
+      } else {
+        showToast(
+          "error",
+          t("piper.section"),
+          t("piper.sync.error", { error: (result && result.error) || "?" }),
+          true,
+        )
+      }
+    } catch (cause) {
+      showToast("error", t("piper.section"), t("piper.sync.error", { error: errorMessage(cause, "?") }), true)
+    } finally {
+      state.piperSyncBusy = false
+      touch()
+    }
+  }
+
+  const checkPiper = async () => {
+    state.piperCheckBusy = true
+    touch()
+    try {
+      const status = await readPiperStatus()
+      await readPiperVoices()
+      if (status.installed) {
+        showToast("success", t("piper.section"), t("piper.status.ready", { version: status.version || status.module || "Piper" }))
+      } else {
+        showToast("error", t("piper.section"), t("piper.manual"), true)
+      }
+    } catch (cause) {
+      showToast("error", t("piper.section"), errorMessage(cause, t("piper.status.missing")), true)
+    } finally {
+      state.piperCheckBusy = false
+      touch()
+    }
+  }
+
+  const installPiperVoice = async (id) => {
+    const voice = state.piperVoices.find((item) => item.id === id)
+    if (!voice) return
+    const size = voice.size > 0 ? formatBytes(voice.size) : "—"
+    const body = t(voice.verified ? "piper.install.confirm" : "piper.install.confirmUnverified", {
+      name: voice.name || voice.id,
+      size,
+      license: voice.license || "",
+    })
+    const confirmed =
+      dialog && typeof dialog.ConfirmAsync === "function"
+        ? await dialog.ConfirmAsync({
+            title: t("piper.install.title"),
+            body,
+            confirmLabel: t("piper.install"),
+          })
+        : true
+    if (!confirmed) return
+
+    state.piperBusy = true
+    touch()
+    let polling = true
+    const readProgress = async () => {
+      try {
+        state.piperProgress = await rpc("piperInstallProgress", {})
+        touch()
+      } catch {}
+    }
+    void readProgress()
+    const poll = (async () => {
+      while (polling) {
+        await task.wait(0.5)
+        if (!polling) break
+        await readProgress()
+      }
+    })()
+
+    try {
+      const result = await rpc("piperInstallVoice", { voice: id, python: piper.get().python || "" }, { timeout: 600 })
+      if (result && result.ok) {
+        showToast("success", t("piper.section"), t("piper.install.ok", { name: voice.name || voice.id }))
+        await refreshPiper()
+      } else {
+        showToast(
+          "error",
+          t("piper.section"),
+          t("piper.install.error", { error: (result && result.error) || "?" }),
+          true,
+        )
+      }
+    } catch (cause) {
+      showToast("error", t("piper.section"), t("piper.install.error", { error: errorMessage(cause, "?") }), true)
+    } finally {
+      polling = false
+      void poll
+      state.piperBusy = false
+      state.piperProgress = undefined
+      touch()
+    }
+  }
+
+  const cancelPiperInstall = () => {
+    void rpc("piperCancelInstall", {}).catch(() => {})
+  }
+
+  const deletePiperVoice = async (id) => {
+    const confirmed =
+      dialog && typeof dialog.ConfirmAsync === "function"
+        ? await dialog.ConfirmAsync({
+            title: t("piper.delete.title"),
+            body: t("piper.delete.confirm", { name: id }),
+            confirmLabel: t("piper.delete"),
+            destructive: true,
+          })
+        : true
+    if (!confirmed) return
+    try {
+      const result = await rpc("piperDeleteVoice", { voice: id })
+      if (result && result.ok) {
+        showToast("success", t("piper.section"), t("piper.delete.ok"))
+        await refreshPiper()
+      } else {
+        showToast("error", t("piper.section"), t("piper.delete.error", { error: (result && result.error) || "?" }), true)
+      }
+    } catch (cause) {
+      showToast("error", t("piper.section"), t("piper.delete.error", { error: errorMessage(cause, "?") }), true)
+    }
+  }
+
+  const importPiperVoice = async () => {
+    if (!workspace || typeof workspace.PickFileAsync !== "function") {
+      showToast("error", t("piper.section"), t("piper.import.error", { error: "file picker unavailable" }), true)
+      return
+    }
+    let paths = null
+    try {
+      paths = await workspace.PickFileAsync({ title: t("piper.import.title"), extensions: ["onnx"] })
+    } catch (cause) {
+      showToast("error", t("piper.section"), t("piper.import.error", { error: errorMessage(cause, "?") }), true)
+      return
+    }
+    if (!paths || paths.length === 0) return
+    state.piperImportBusy = true
+    touch()
+    try {
+      const result = await rpc("piperImportVoice", { modelPath: paths[0] })
+      if (result && result.ok) {
+        showToast("success", t("piper.section"), t("piper.import.ok", { name: result.voice || "Piper" }))
+        await refreshPiper()
+      } else {
+        showToast("error", t("piper.section"), t("piper.import.error", { error: (result && result.error) || "?" }), true)
+      }
+    } catch (cause) {
+      showToast("error", t("piper.section"), t("piper.import.error", { error: errorMessage(cause, "?") }), true)
+    } finally {
+      state.piperImportBusy = false
+      touch()
+    }
   }
 
   const loadMicrophones = async () => {
@@ -603,7 +836,8 @@ function createSettings(deps) {
     touch()
     const language = resolveVoiceLanguage(value, appLocale())
     void speaker.applyVoiceLanguage(language).then(() => {
-      if (tts.get().engine !== "edge") return
+      const mode = tts.get().engine
+      if (mode !== "edge" && mode !== "piper") return
       const matching = onlyVoicesForLanguage(speaker.voices(), language)
       if (matching.length === 0) {
         showToast(
@@ -611,6 +845,14 @@ function createSettings(deps) {
           t("speech.language"),
           t("speech.language.missing", { language: languageLabel(language) }),
         )
+        return
+      }
+      if (mode === "piper") {
+        const current = piper.get().voice
+        if (matching.some((voice) => voice.id === current)) return
+        const picked = matching[0] && matching[0].id
+        if (!picked) return
+        patchPiper({ voice: picked })
         return
       }
       const current = tts.get().voice
@@ -623,10 +865,19 @@ function createSettings(deps) {
     })
   }
 
+  const patchPiper = (change) => {
+    piper.patch(change)
+    touch()
+  }
+
   const patchTts = (value) => {
     tts.patch({ engine: value })
     touch()
     speaker.setConfig({ engine: value })
+    if (value === "piper") {
+      void readPiperStatus().catch(() => {})
+      void readPiperVoices().catch(() => {})
+    }
     void speaker
       .refreshVoices()
       .then(() => speaker.applyVoiceLanguage(voiceLanguage()))
@@ -638,6 +889,10 @@ function createSettings(deps) {
       tts.patch({ voice: value })
       speaker.setConfig({ voice: value })
       touch()
+      return
+    }
+    if (tts.get().engine === "piper") {
+      patchPiper({ voice: value })
       return
     }
     patchSpeech({ voiceURI: value })
@@ -682,6 +937,14 @@ function createSettings(deps) {
 
   pythonEditor.Changed.Connect((text) => {
     if (text !== whisper.get().python) patchWhisper({ python: text })
+  })
+
+  piperPythonEditor.Changed.Connect((text) => {
+    if (text !== piper.get().python) {
+      piper.patch({ python: text })
+      state.piperStatus = undefined
+      touch()
+    }
   })
 
   globalTermsEditor.Changed.Connect((text) => {
@@ -736,6 +999,7 @@ function createSettings(deps) {
     void loadSpeechLanguages(engine.get().mode)
     void readModelLists()
     void loadMicrophones()
+    void refreshPiper()
   }
 
   const engineOptions = () => {
@@ -802,7 +1066,7 @@ function createSettings(deps) {
 
   const voiceOptions = () => {
     const list = speaker.voices()
-    if (tts.get().engine === "edge") {
+    if (tts.get().engine === "edge" || tts.get().engine === "piper") {
       return voicesForLanguage(list, voiceLanguage()).map((voice) => ({
         value: voice.id,
         label: voice.label,
@@ -815,6 +1079,13 @@ function createSettings(deps) {
   }
 
   const voiceValue = () => {
+    if (tts.get().engine === "piper") {
+      const current = piper.get().voice || ""
+      if (!current) return ""
+      const matching = onlyVoicesForLanguage(speaker.voices(), voiceLanguage())
+      if (matching.length === 0) return current
+      return matching.some((voice) => voice.id === current) ? current : matching[0].id || current
+    }
     if (tts.get().engine !== "edge") return speech.get().voiceURI
     const current = tts.get().voice
     if (!current) return ""
@@ -889,7 +1160,7 @@ function createSettings(deps) {
       text,
       variant: opts.variant,
       loading: opts.busy || undefined,
-      disabled: opts.busy || undefined,
+      disabled: opts.busy || opts.disabled || undefined,
       onPress: () => {
         void onPress()
       },
@@ -1273,6 +1544,7 @@ function createSettings(deps) {
         selectControl(t("speech.engine"), ttsValue.engine, [
           { value: "edge", label: t("speech.engine.edge") },
           { value: "system", label: t("speech.engine.system") },
+          { value: "piper", label: t("speech.engine.piper") },
         ], patchTts),
       ),
       row(
@@ -1323,6 +1595,95 @@ function createSettings(deps) {
 
     sections.push(ui.settingsList({ title: t("speech.section") }, speechRows))
 
+    const piperRows = []
+    const piperStatus = state.piperStatus
+    const piperStatusText = !piperStatus
+      ? t("piper.status.description")
+      : piperStatus.installed
+        ? t("piper.status.ready", { version: piperStatus.version || piperStatus.module || "Piper" })
+        : t("piper.status.missing")
+    piperRows.push(
+      row(
+        "piper-status",
+        t("piper.status"),
+        piperStatusText,
+        buttonControl(t("piper.check"), checkPiper, { busy: state.piperCheckBusy }),
+      ),
+      row(
+        "piper-sync",
+        t("piper.sync.title"),
+        state.piperSync && state.piperSync.available
+          ? t("piper.sync.description", {
+              local: state.piperSync.localKind === "wsl" ? "WSL" : state.piperSync.localKind === "windows" ? "Windows" : state.piperSync.localKind,
+              peer: state.piperSync.peerKind === "wsl" ? "WSL" : state.piperSync.peerKind === "windows" ? "Windows" : state.piperSync.peerKind,
+              localCount: state.piperSync.localCount,
+              peerCount: state.piperSync.peerCount,
+              toLocal: (state.piperSync.peerOnly || []).length,
+              toPeer: (state.piperSync.localOnly || []).length,
+            })
+          : t("piper.sync.unavailable"),
+        buttonControl(t("piper.sync.button"), syncPiperVoices, {
+          busy: state.piperSyncBusy,
+          disabled: !(state.piperSync && state.piperSync.available),
+        }),
+      ),
+      row(
+        "piper-python",
+        t("piper.python"),
+        piperStatus && !piperStatus.installed ? t("piper.manual") : t("piper.python.description"),
+        fieldControl(t("piper.python"), piperPythonEditor, piper.get().python || "python"),
+      ),
+      row(
+        "piper-import",
+        t("piper.import"),
+        t("piper.import.description"),
+        buttonControl(t("piper.import.button"), importPiperVoice, { busy: state.piperImportBusy }),
+      ),
+    )
+    for (const voice of state.piperVoices) {
+      const size = voice.size > 0 ? formatBytes(voice.size) : "—"
+      const stateLabel = voice.installed ? t("piper.voice.installed") : t("piper.voice.notInstalled")
+      const licenseLabel = voice.verified ? t("piper.voice.verified") : t("piper.voice.unverified")
+      const description = `${voice.locale} · ${voice.quality} · ${size} · ${stateLabel} · ${licenseLabel} · ${voice.license || ""}`
+      const controls = []
+      if (voice.installed) {
+        controls.push(
+          buttonControl(t("piper.delete"), () => void deletePiperVoice(voice.id), {
+            variant: "danger",
+          }),
+        )
+      } else {
+        controls.push(
+          buttonControl(t("piper.install"), () => void installPiperVoice(voice.id), {
+            busy: state.piperBusy,
+          }),
+        )
+      }
+      piperRows.push(
+        row(
+          `piper-voice-${voice.id}`,
+          voice.custom ? `${voice.name} (${t("piper.voice.custom")})` : voice.name,
+          description,
+          controls.length === 1 ? controls[0] : ui.row({ gap: 8, align: "center" }, controls),
+        ),
+      )
+    }
+    if (state.piperProgress && state.piperProgress.active) {
+      piperRows.push(
+        row(
+          "piper-progress",
+          t("piper.progress"),
+          progressText(state.piperProgress, state.piperProgress.message || t("models.downloading", {
+            percent: 0,
+            received: formatBytes(state.piperProgress.received || 0),
+            total: formatBytes(state.piperProgress.total || 0),
+          })),
+          buttonControl(t("piper.cancel"), cancelPiperInstall),
+        ),
+      )
+    }
+    sections.push(ui.settingsList({ title: t("piper.section") }, piperRows))
+
     if (platform() === "win32") {
       sections.push(
         ui.settingsList({ title: t("settings.test.section") }, [
@@ -1351,7 +1712,9 @@ function createSettings(deps) {
       whisper.version(),
       whisperCppPrefs.version(),
       nemotron.version(),
+      piper.version(),
       pythonEditor.Version(),
+      piperPythonEditor.Version(),
       globalTermsEditor.Version(),
       projectTermsEditor.Version(),
     ].join("|")
@@ -1373,7 +1736,10 @@ function createSettings(deps) {
     { id: "terms-project-value", title: t("terms.settings.project"), keywords: "terms project glossary vocabulario proyecto" },
     { id: "test", title: t("settings.test"), keywords: "voice microphone microphone test microfono" },
     { id: "voice", title: t("speech.voice"), keywords: "read aloud voice voz lectura altavoz" },
-    { id: "tts-engine", title: t("speech.engine"), keywords: "voice engine motor edge neural sistema" },
+    { id: "tts-engine", title: t("speech.engine"), keywords: "voice engine motor edge neural sistema piper" },
+    { id: "piper-status", title: t("piper.status"), keywords: "piper offline tts voice voz" },
+    { id: "piper-python", title: t("piper.python"), keywords: "piper python engine motor" },
+    { id: "piper-import", title: t("piper.import"), keywords: "piper import voice voz onnx" },
     { id: "tts-language", title: t("speech.language"), keywords: "read aloud language idioma lectura" },
     { id: "whisper-python", title: t("whisper.python"), keywords: "whisper python venv entorno" },
     { id: "whisper-model", title: t("whisper.model"), keywords: "whisper model modelo" },

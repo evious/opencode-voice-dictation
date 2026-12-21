@@ -22,8 +22,9 @@
 
 An [OpenCode](https://opencode.ai) V2 plugin that adds voice to the desktop app
 and the TUI. Dictate with Win+H, `System.Speech`, whisper.cpp, WhisperX or
-Nemotron; read the last response with Edge neural voices or the system voices.
-Audio stays local except for the optional Edge voice.
+Nemotron; read the last response with Edge neural voices, system voices, or
+optional offline Piper voices. Audio stays local except for the optional Edge
+voice.
 
 > **Version requirement:** the Desktop GUI part uses OpenCode's Psychoscript
 > `plugin.toml` format and requires **OpenCode 2.6.1 or newer** (recommended:
@@ -33,7 +34,9 @@ Audio stays local except for the optional Edge voice.
 - **Dictation**: click the pill and Windows 11 voice typing (Win+H) opens,
   writing into the prompt with its neural engine. You can also use the offline
   `System.Speech` engine from Settings.
-- **Read aloud**: press “Read” and the last response is spoken.
+- **Read aloud**: press “Read” and the last response is spoken. In Desktop, an
+  overlay shows the full transcript, highlights the word being read, and lets
+  you click any word to continue from there.
 - **TUI**: `/dictado`, `/leer`, and `/pausar` in the terminal. On Windows it can
   use Win+H, whisper.cpp or Nemotron; on Linux it uses whisper.cpp or Nemotron.
   Also `<leader>d`, `<leader>v`, `<leader>p`, and `Ctrl+Space` or `F8` to start
@@ -461,6 +464,23 @@ the microphone does not capture the speaker's voice.
 Text is inserted at the cursor position. If there is already text and it does
 not end with a space, a separating space is added (configurable).
 
+### Read aloud in Desktop
+
+While reading, Desktop shows an overlay with the **full transcript** of the last
+response without modifying or replacing your message:
+
+- The word currently being spoken is highlighted directly in the transcript.
+- Click any word to jump there and continue reading from that word.
+- The active speed is marked with `✓` (`0,8×`, `1×`, `1,2×`, `1,5×`). Changing
+  speed continues from the current word instead of restarting from the top.
+- Use **Pause / Resume**, **Center message**, `—` to minimize to a compact card,
+  `□` to expand it again, and `×` to stop reading and close the overlay.
+
+Read-aloud splits cleaned text into a short first chunk and larger following
+chunks, so speech starts quickly while the next chunk is prepared. Piper uses a
+persistent local worker and an audio cache: the voice model stays in memory and
+repeated jumps to already synthesized text start immediately.
+
 ## Dictation engines
 
 | Engine | Requirements | Status |
@@ -526,7 +546,7 @@ verified against the published SHA-256 checksum.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. |
+| Voice engine | Edge neural (online) | Edge neural voices, much more natural. `System` uses the installed SAPI voices, offline. `Piper` uses a user-installed offline neural engine and voices with a persistent worker and audio cache. |
 | Reading language | Automatic | Language used to choose the voice. Automatic follows OpenCode in Desktop and the system locale (`LANG`/`LC_ALL`) in the TUI. Edge lists every voice installed for that language. |
 | Voice | Automatic | Edge voices in every language Microsoft offers. The list follows the reading language and selects a matching voice automatically. |
 | Rate | 1× | 0.8×, 1×, 1.2×, or 1.5×. |
@@ -551,6 +571,39 @@ Pause uses `speechSynthesis.pause()` / `resume()`. With the PowerShell fallback
 engine (SAPI) there is no real pause: the menu only shows **Read again** and
 **Stop**.
 
+### Piper (offline read-aloud)
+
+Piper is optional. The plugin does **not** bundle Piper, install it, or ship
+voice models; you install the engine and choose a voice yourself.
+
+1. Install the Python package manually:
+
+   ```bash
+   pip install piper-tts
+   ```
+
+   The plugin detects `python3`/`python`/`py` with `piper_tts` or `piper`. For a
+   virtual environment or custom Python path, set **Settings → Voice dictation →
+   Piper → Python executable** and press **Check Piper**.
+2. In **Settings → Voice dictation**, set **Voice engine** to
+   **Piper (offline, neural)** and press **Check Piper** if needed.
+3. Install a voice from the catalog or import your own `.onnx` model together
+   with its matching `.onnx.json` config and optional `MODEL_CARD`. Voices marked
+   **Verified commercial use** were checked against Piper's commercial-use
+   documentation; entries marked **License unverified** show a warning and ask
+   for explicit confirmation before downloading.
+4. Choose the reading voice and press **Test voice** or the **Read** pill.
+
+In the TUI, `/ajustes-voz` → reading engine → **Piper (offline)** lets you choose
+a voice and install, import, delete, or synchronize Piper voices. WSL projects
+can discover and use Windows-installed Piper voices under
+`/mnt/c/Users/<user>/AppData/Local/opencode-voice-dictation/piper`, and
+**Sync voices** copies missing `.onnx`, `.onnx.json`, and `MODEL_CARD` files in
+both directions without overwriting or deleting existing voices.
+
+See the full guide in [`docs/piper.md`](docs/piper.md) for manual installation,
+the catalog, WSL synchronization, and licenses.
+
 ## Permissions
 
 The plugin works locally except for what you choose and what uses the network:
@@ -563,6 +616,10 @@ The plugin works locally except for what you choose and what uses the network:
   computer. The first time it downloads the binary and model from GitHub/Hugging
   Face.
 - **Edge**: sends the text to Microsoft to synthesize the voice (online).
+- **Piper**: optional offline neural read-aloud. Install `piper-tts` yourself; the
+  plugin never bundles or auto-installs the engine or voices. See
+  [`docs/piper.md`](docs/piper.md) for the verified/unverified voice catalog and
+  importing your own `.onnx` + `.onnx.json` voices.
 - **Future cloud engines**: will send the audio to the provider you configure.
 
 On **Windows**, for dictation/read-aloud:
@@ -764,6 +821,7 @@ Guides:
 - WhisperX (Windows + WSL): [`docs/whisperx.md`](docs/whisperx.md).
 - whisper.cpp (native Windows and Linux): [`docs/whispercpp.md`](docs/whispercpp.md).
 - Nemotron Streaming (local): [`docs/nemotron.md`](docs/nemotron.md).
+- Piper offline read-aloud: [`docs/piper.md`](docs/piper.md).
 
 ## Feedback
 
@@ -777,8 +835,8 @@ runs the text, Windows TUI, Linux TUI, Nemotron, and GUI tests
 (`test/gui.cjs`): the GUI test loads `gui/init.js` against a fake Psychoscript
 host (`plugin.defineWindow`, `ui.*`, stores, `Process`, `Audio`, `Server.RpcAsync`,
 `Toast`, `Dialog`) and checks pills, commands, the settings page, Win+H,
-System.Speech, whisper.cpp/whisper.cpp WAV capture, Nemotron batch, Edge/system
-read-aloud, platform engine switching, and errors. CI runs on Ubuntu, Windows,
+System.Speech, whisper.cpp/whisper.cpp WAV capture, Nemotron batch, Edge/system/Piper
+read-aloud, Piper voice import/delete, platform engine switching, and errors. CI runs on Ubuntu, Windows,
 and macOS Intel; a manual `macOS ARM64` workflow validates Metal when a runner is
 available.
 

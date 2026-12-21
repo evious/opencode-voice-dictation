@@ -69,7 +69,10 @@ on the dictation engine; pause works with Edge (SAPI has no real pause).
 - **Insertion** (`auto`, `type`, `clipboard`, `append`)
 - **Read-aloud engine** (`edge`, `system`)
 - **Reading language** (Automatic or any base code)
-- **Voice** (Edge voice list for the reading language)
+- **Voice** (Edge voice list, or installed Piper voices when the read engine is Piper)
+- **Piper**: check Piper, install a voice from the catalog, import a `.onnx` path,
+  delete an installed voice, synchronize Windows/WSL voices, or set the Piper
+  Python executable
 - **Rate** (0.8×, 1×, 1.2×, 1.5×)
 - **Skip code** (yes/no)
 - **Check** whisper.cpp/Nemotron/ffmpeg
@@ -196,7 +199,7 @@ After the first multi-line dictation, the plugin shows a reminder.
 - Optional `whisper.cpp`: download it from `/ajustes-voz` or Desktop Settings.
   It requires `ffmpeg`; the TUI offers to install it with `winget`.
 - A microphone the app can access.
-- For read-aloud, Edge (online) or System.Speech (SAPI).
+- For read-aloud, Edge (online), System.Speech (SAPI), or Piper if you install `piper-tts` and voices in Desktop Settings.
 - `/pausar` and `/pausa` work with Edge; SAPI has no real pause.
 
 ### Linux
@@ -306,8 +309,10 @@ them with `/ajustes-voz`:
 | `terms` | empty | Global vocabulary for whisper.cpp. Comma-separated function names, flags, paths and product names. Project terms are stored per workspace in the TUI store. |
 | `maxSeconds` | 60 | Recording limit (5–300). |
 | `insert` | `auto` | `auto`, `type`, `clipboard`, or `append`. |
-| `engine` | `edge` | `edge` or `system` for read-aloud. |
+| `engine` | `edge` | `edge`, `system`, or `piper` for read-aloud. |
 | `voice` | empty | Edge voice. Empty picks a voice for `readLanguage`. |
+| `piperVoice` | empty | Installed Piper voice id. Empty picks a voice for `readLanguage`. |
+| `piperPython` | empty | Python executable/path used to run Piper. Empty tries `python3`/`python`. |
 | `rate` | 1 | Read-aloud rate. |
 | `skipCode` | true | Skips code blocks when reading. |
 | `locale` | `auto` | Interface language (`auto`, `es`, `en`, `pt`, `ru`, `zh`, `fr`). The value chosen in `/ajustes-voz` is shared with Desktop and takes precedence. |
