@@ -86,3 +86,34 @@ export function streamChunks(text: string, firstMax = 180, restMax = 900): strin
   const rest = trimmed.slice(first.length).trim()
   return rest ? [first, ...chunkForSpeech(rest, restMax)] : [first]
 }
+
+/**
+ * Splits text into stable sentence-sized blocks (splitting very long sentences
+ * at word boundaries) so background prefetch and word clicks share cache keys.
+ */
+export function sentenceChunks(text: string, max = 320): string[] {
+  const trimmed = String(text || "").trim()
+  if (!trimmed) return []
+  const sentences = trimmed.split(/(?<=[.!?…])\s+/)
+  const chunks: string[] = []
+  for (const sentence of sentences) {
+    const value = sentence.trim()
+    if (!value) continue
+    if (value.length <= max) {
+      chunks.push(value)
+      continue
+    }
+    let part = ""
+    for (const word of value.split(/\s+/)) {
+      if (!word) continue
+      if (part && part.length + 1 + word.length > max) {
+        chunks.push(part)
+        part = word
+      } else {
+        part = part ? `${part} ${word}` : word
+      }
+    }
+    if (part) chunks.push(part)
+  }
+  return chunks
+}

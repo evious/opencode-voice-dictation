@@ -574,7 +574,7 @@ module.exports = plugin.defineWindow((ctx) => {
       actions.push({
         id: "pause",
         label: paused ? t("read.resume") : t("read.pause"),
-        icon: "speaker",
+        icon: paused ? "play" : "pause",
         run: () => speaker.togglePause(),
       })
     }
@@ -784,8 +784,11 @@ module.exports = plugin.defineWindow((ctx) => {
       touch()
       void speaker.speakFromOffset(hasWord ? wordStart : fallbackStart)
     }
-    const pauseButton = ui.button({
-      text: paused ? t("read.resume") : t("read.pause"),
+    const pauseLabel = paused ? t("read.resume") : t("read.pause")
+    const pauseButton = ui.iconButton({
+      icon: paused ? "play" : "pause",
+      label: pauseLabel,
+      help: pauseLabel,
       variant: "ghost",
       disabled: !canPause || !speaker.speaking(),
       onPress: () => speaker.togglePause(),
@@ -846,7 +849,10 @@ module.exports = plugin.defineWindow((ctx) => {
             ]),
           ]),
           ui.text(snippet || progress.text, { wrap: true, w: "full", color: "accent", weight: "bold", size: 14, maxLines: 2 }),
-          ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [pauseButton]),
+          ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [
+            pauseButton,
+            ...(progress.pending ? [ui.text(t("reading.overlay.generating"), { color: "text-muted", size: 11 })] : []),
+          ]),
         ],
       )
     }
@@ -948,6 +954,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [
           pauseButton,
           recenterButton,
+          ...(progress.pending ? [ui.text(t("reading.overlay.generating"), { color: "text-muted", size: 11 })] : []),
         ]),
       ],
     )

@@ -1,6 +1,6 @@
 const { decode } = require("./base64")
 const { errorMessage } = require("./errors")
-const { cleanForSpeech, chunkForSpeech, streamChunks } = require("./speech-text")
+const { cleanForSpeech, chunkForSpeech, streamChunks, sentenceChunks } = require("./speech-text")
 const { firstVoiceForLanguage, matchesLanguage, resolveVoiceLanguage } = require("./voice-language")
 const { baseLanguage } = require("./languages")
 
@@ -59,10 +59,38 @@ function createSpeaker(deps) {
     words: [],
     wordStart: null,
     wordEnd: null,
+    pending: false,
     sessionId: "",
     messageId: "",
   }
-  const edgeCache = new Map()
+  const edgeAudioCache = new Map()
+  let edgeAudioCacheChars = 0
+  const EDGE_AUDIO_CACHE_MAX_CHARS = 16_000_000
+  const getCachedEdgeAudio = (key) => {
+    const value = edgeAudioCache.get(key)
+    if (value === undefined) return undefined
+    edgeAudioCache.delete(key)
+    edgeAudioCache.set(key, value)
+    return value
+  }
+  const cacheEdgeAudio = (key, value) => {
+    if (typeof value !== "string" || value.length === 0) return
+    const previous = edgeAudioCache.get(key)
+    if (previous !== undefined) {
+      edgeAudioCacheChars -= previous.length
+      edgeAudioCache.delete(key)
+    }
+    edgeAudioCache.set(key, value)
+    edgeAudioCacheChars += value.length
+    while (edgeAudioCacheChars > EDGE_AUDIO_CACHE_MAX_CHARS && edgeAudioCache.size > 1) {
+      const oldest = edgeAudioCache.entries().next().value
+      if (!oldest) break
+      edgeAudioCache.delete(oldest[0])
+      edgeAudioCacheChars -= oldest[1].length
+    }
+  }
+  const edgePending = new Map()
+
   const piperAudioCache = new Map()
   let piperAudioCacheChars = 0
   const PIPER_AUDIO_CACHE_MAX_CHARS = 16_000_000
@@ -310,7 +338,7 @@ function createSpeaker(deps) {
   }
 
   const displayBlocksFor = (fullText, mode) => {
-    if (mode === "edge") return streamChunks(fullText, 220, 2000)
+    if (mode === "edge") return sentenceChunks(fullText, 320)
     if (mode === "piper") return streamChunks(fullText, 160, 320)
     return chunkForSpeech(fullText)
   }
@@ -352,6 +380,7 @@ function createSpeaker(deps) {
       words: tokenizeWords(fullText || ""),
       wordStart: start,
       wordEnd: start + 1,
+      pending: false,
       sessionId: target && target.sessionId ? target.sessionId : "",
       messageId: target && target.messageId ? target.messageId : "",
     }
@@ -375,6 +404,7 @@ function createSpeaker(deps) {
       words: [],
       wordStart: null,
       wordEnd: null,
+      pending: false,
       sessionId: progressState.sessionId,
       messageId: progressState.messageId,
     }
@@ -451,32 +481,38 @@ function createSpeaker(deps) {
     const selected = voice() || firstVoiceForLanguage(voicesList, language)?.id || "en-US-AriaNeural"
     const rate = speech().rate
     const playText = startOffset > 0 ? fullText.slice(startOffset).trim() : fullText
-    const blocks = streamChunks(playText, 220, 2000)
+    const blocks = sentenceChunks(playText, 320)
     const blockStarts = blockStartsFor(fullText, blocks, startOffset)
-    const fullBlocks = Array.isArray(displayBlocks) && displayBlocks.length > 0 ? displayBlocks : streamChunks(fullText, 220, 2000)
+    const fullBlocks = Array.isArray(displayBlocks) && displayBlocks.length > 0 ? displayBlocks : sentenceChunks(fullText, 320)
     const fullStarts = Array.isArray(displayStarts) && displayStarts.length > 0 ? displayStarts : blockStartsFor(fullText, fullBlocks)
     log(`speakEdge voice=${selected} rate=${rate} chunks=${blocks.length} lengths=${blocks.map((b) => b.length).join(",")}`)
-    const key = `${selected}|${rate}|${fullText}`
-    const cached = edgeCache.get(key) || []
-    edgeCache.clear()
-    edgeCache.set(key, cached)
-    const pending = new Map()
+    const edgeKeyFor = (text) => `${selected}\0${rate}\0${text}`
     const synth = (index) => {
-      if (cached[index]) return Promise.resolve(cached[index])
-      const existing = pending.get(index)
-      if (existing) return existing
+      const text = blocks[index] || ""
+      const cacheKey = edgeKeyFor(text)
+      const cachedAudio = getCachedEdgeAudio(cacheKey)
+      if (cachedAudio !== undefined) {
+        log(`edge cache hit index=${index} bytes=${cachedAudio.length}`)
+        return Promise.resolve(cachedAudio)
+      }
+      const existing = edgePending.get(cacheKey)
+      if (existing) {
+        log(`edge synth join index=${index} gen=${generation}`)
+        return existing
+      }
       let promise
-      log(`edge synth start index=${index}`)
-      promise = rpc("edgeSpeak", { text: blocks[index] || "", voice: selected, rate })
+      log(`edge synth start index=${index} chars=${text.length}`)
+      promise = rpc("edgeSpeak", { text, voice: selected, rate })
         .then((value) => {
           log(`edge synth done index=${index} bytes=${typeof value === "string" ? value.length : 0}`)
-          cached[index] = value
+          if (typeof value !== "string" || value.length === 0) throw new Error(t("error.edge"))
+          cacheEdgeAudio(cacheKey, value)
           return value
         })
         .finally(() => {
-          if (pending.get(index) === promise) pending.delete(index)
+          if (edgePending.get(cacheKey) === promise) edgePending.delete(cacheKey)
         })
-      pending.set(index, promise)
+      edgePending.set(cacheKey, promise)
       return promise
     }
 
@@ -484,6 +520,22 @@ function createSpeaker(deps) {
     speakingFlag = true
     pausedFlag = false
     fire()
+
+    const warm = async () => {
+      let next = 0
+      const worker = async () => {
+        while (gen === generation) {
+          const index = next++
+          if (index >= blocks.length) return
+          try {
+            await synth(index)
+          } catch (cause) {
+            log(`edge prefetch ERROR index=${index}: ${errorMessage(cause, t("error.edge"))}`)
+          }
+        }
+      }
+      await Promise.all([worker(), worker()])
+    }
 
     const play = async (index) => {
       log(`edge play enter index=${index} gen=${gen}/${generation}`)
@@ -499,8 +551,14 @@ function createSpeaker(deps) {
       setProgress(index, blocks, target, fullText, blockStarts, fullBlocks, fullStarts)
       log(`edge play progress set index=${index}`)
 
+      const text = blocks[index] || ""
+      const cachedNow = getCachedEdgeAudio(edgeKeyFor(text)) !== undefined
       const currentPromise = synth(index)
       if (index + 1 < blocks.length) synth(index + 1).catch(() => {})
+      if (!cachedNow) {
+        progressState = { ...progressState, pending: true }
+        fire()
+      }
       let encoded
       try {
         encoded = await currentPromise
@@ -514,6 +572,11 @@ function createSpeaker(deps) {
           toast.Show({ variant: "error", title: t("read.title"), description: t("error.edge") })
         }
         return
+      } finally {
+        if (gen === generation && progressState.pending) {
+          progressState = { ...progressState, pending: false }
+          fire()
+        }
       }
 
       if (gen !== generation) return
@@ -523,7 +586,7 @@ function createSpeaker(deps) {
         const bytes = decode(encoded)
         const durationMs = bytes.length > 0 ? (bytes.length * 8 * 1000) / 48000 : 0
         log(`edge playback start index=${index}`)
-        startWordTimer(blocks[index] || "", blockStarts[index] || 0, durationMs)
+        startWordTimer(text, blockStarts[index] || 0, durationMs)
         const audioPromise = audio.PlayBytesAsync(bytes, "audio/mpeg")
         activeAudioPromise = audioPromise
         try {
@@ -559,6 +622,7 @@ function createSpeaker(deps) {
         fire()
       }
     })
+    void warm()
     return true
   }
 
@@ -643,14 +707,26 @@ function createSpeaker(deps) {
         toast.Show({ variant: "error", title: t("read.title"), description: last })
       }
 
+      const text = blocks[index] || ""
+      const piperCachedNow =
+        cache.has(index) || getCachedPiperAudio(`${selected}\0${rate}\0${python}\0${text}`) !== undefined
       const currentPromise = synth(index)
       if (index + 1 < blocks.length) synth(index + 1).catch(() => {})
+      if (!piperCachedNow) {
+        progressState = { ...progressState, pending: true }
+        fire()
+      }
       let encoded = ""
       try {
         encoded = await currentPromise
       } catch (cause) {
         fail(errorMessage(cause, t("speech.piper.error")))
         return
+      } finally {
+        if (gen === generation && progressState.pending) {
+          progressState = { ...progressState, pending: false }
+          fire()
+        }
       }
       if (gen !== generation) return
 
@@ -829,6 +905,7 @@ function createSpeaker(deps) {
       words: source.words,
       wordStart: start,
       wordEnd,
+      pending: false,
       sessionId: source.target && source.target.sessionId ? source.target.sessionId : "",
       messageId: source.target && source.target.messageId ? source.target.messageId : "",
     }

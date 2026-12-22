@@ -16,7 +16,7 @@ function loadTs(file) {
   return module.exports
 }
 
-const { cleanForSpeech, chunkForSpeech, streamChunks } = loadTs(join(__dirname, "..", "src", "speech-text.ts"))
+const { cleanForSpeech, chunkForSpeech, streamChunks, sentenceChunks } = loadTs(join(__dirname, "..", "src", "speech-text.ts"))
 const { resolveVoiceLanguage, voicesForLanguage, firstVoiceForLanguage } = loadTs(
   join(__dirname, "..", "src", "voice-language.ts"),
 )
@@ -83,6 +83,16 @@ test("streamChunks starts with a short chunk and groups the rest", () => {
   equal(chunks.join(" "), text, "rejoined")
   equal(streamChunks("Hola.", 24, 40).length, 1, "single chunk")
   equal(streamChunks("   ").length, 0, "empty")
+})
+
+test("sentenceChunks keeps stable sentence blocks and splits long sentences", () => {
+  const text = "Hola. Mundo largo con varias palabras. Final."
+  const chunks = sentenceChunks(text, 20)
+  equal(chunks[0], "Hola.", "first sentence")
+  equal(chunks[chunks.length - 1], "Final.", "last sentence")
+  if (chunks.some((chunk) => chunk.length > 20)) throw new Error("sentence chunk too long")
+  equal(chunks.join(" "), text, "rejoined")
+  equal(sentenceChunks("   ").length, 0, "empty")
 })
 
 test("voice language resolves auto and locale variants", () => {

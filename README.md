@@ -473,13 +473,17 @@ response without modifying or replacing your message:
 - Click any word to jump there and continue reading from that word.
 - The active speed is marked with `✓` (`0,8×`, `1×`, `1,2×`, `1,5×`). Changing
   speed continues from the current word instead of restarting from the top.
-- Use **Pause / Resume**, **Center message**, `—` to minimize to a compact card,
-  `□` to expand it again, and `×` to stop reading and close the overlay.
+- Use the **pause / resume icon button**, **Center message**, `—` to minimize to
+  a compact card, `□` to expand it again, and `×` to stop reading and close the
+  overlay.
 
-Read-aloud splits cleaned text into a short first chunk and larger following
-chunks, so speech starts quickly while the next chunk is prepared. Piper uses a
-persistent local worker and an audio cache: the voice model stays in memory and
-repeated jumps to already synthesized text start immediately.
+Read-aloud splits cleaned text into sentence-sized blocks. Desktop Edge keeps
+synthesizing the remaining sentences in the background while reading and gives
+priority to a clicked word, so jumps to later sentences are ready sooner; when
+the clicked audio is still being generated, the overlay shows “Generating
+audio…”. Piper uses a persistent local worker and an audio cache: the voice
+model stays in memory and repeated jumps to already synthesized text start
+immediately.
 
 ## Dictation engines
 

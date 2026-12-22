@@ -936,6 +936,71 @@ async function main() {
     for (const resolve of resolves) resolve(false)
   })
 
+  await test("Edge prefetches the whole response in the background", async () => {
+    const host = await boot({
+      assistantText: "Uno. Dos. Tres. Cuatro. Cinco.",
+      rpc: {
+        edgeSpeak: async (input) => Buffer.from(`audio:${input.text}`).toString("base64"),
+      },
+      playBytes: () => new Promise(() => {}),
+    })
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(60)
+    const texts = host.calls.rpc
+      .filter((call) => call.kind === "rpc" && call.method === "edgeSpeak")
+      .map((call) => String(call.input.text))
+    for (const sentence of ["Uno.", "Dos.", "Tres.", "Cuatro.", "Cinco."]) {
+      assert(texts.includes(sentence), `missing background prefetch for ${sentence}: ${texts.join(" | ")}`)
+    }
+    read.run()
+    await flush(10)
+  })
+
+  await test("Edge word click synthesizes from the clicked word instead of replaying the first chunk", async () => {
+    const words = Array.from({ length: 80 }, (_, index) => `palabra${index}`).join(" ")
+    const pending = []
+    let plays = 0
+    const host = await boot({
+      assistantText: `Primera frase. ${words}`,
+      rpc: {
+        edgeSpeak: async (input) => Buffer.from(`audio:${input.text}`).toString("base64"),
+      },
+      playBytes: () => {
+        plays++
+        if (plays === 1) return new Promise((resolve) => pending.push(resolve))
+        return Promise.resolve(true)
+      },
+    })
+    const read = host.calls.pills.find((entry) => entry.spec.id === "read").spec
+    read.run()
+    await flush(30)
+    const initialCalls = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "edgeSpeak")
+    assert(initialCalls.length >= 1, "initial Edge synthesis missing")
+    const slot = host.calls.slots.find((entry) => entry.spec.id === "voice-reading-overlay")
+    const overlay = slot.spec.render(view)
+    const richNodes = collectType(overlay, "rich")
+    const items = richNodes.flatMap((node) => node.items || [])
+    const clickable = items.find((item) => item && item.text === "palabra40" && item.href)
+    assert(clickable, "word link missing")
+    const richWithLink = richNodes.find((node) => (node.items || []).some((item) => item && item.href === clickable.href))
+    richWithLink.props.onLink({ href: clickable.href })
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await flush(40)
+    const afterCalls = host.calls.rpc.filter((call) => call.kind === "rpc" && call.method === "edgeSpeak")
+    assert(afterCalls.length > initialCalls.length, "clicked word should trigger new Edge synthesis")
+    const sought = afterCalls.slice(initialCalls.length)
+    assert(
+      sought.some((call) => String(call.input.text).startsWith("palabra40")),
+      "Edge did not synthesize from the clicked word",
+    )
+    assert(
+      !sought.some((call) => String(call.input.text).startsWith("Primera")),
+      "Edge reused audio text from the beginning",
+    )
+    for (const resolve of pending) resolve(false)
+  })
+
   await test("reading scrolls to the message and shows the synchronized overlay", async () => {
     const words = Array.from({ length: 120 }, (_, index) => `palabra${index}`).join(" ")
     const resolves = []
@@ -962,7 +1027,11 @@ async function main() {
     assert(overlayText.includes("Primera") && overlayText.includes("palabra0"), "full text missing from overlay")
     const highlighted = richItems.find((item) => item && item.underline === true && item.color === "accent")
     assert(highlighted && highlighted.text.includes("Primera"), "current word should be visibly highlighted")
-    assert(findButton(overlay, "Pausar") || findButton(overlay, "Reanudar"), "pause control missing")
+    const pauseIcon = collectType(overlay, "iconButton").find(
+      (node) => node.props.icon === "pause" && (node.props.label === "Pausar" || node.props.label === "Reanudar"),
+    )
+    assert(pauseIcon, "pause icon control missing")
+    assert(!findButton(overlay, "Pausar") && !findButton(overlay, "Reanudar"), "pause should be an icon, not a text button")
     assert(findButton(overlay, "—"), "minimize control missing")
     assert(findButton(overlay, "×"), "close control missing")
     assert(findButton(overlay, "1× ✓"), "active speed should be marked")
