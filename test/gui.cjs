@@ -1021,6 +1021,15 @@ async function main() {
     assert(slot, "reading overlay slot missing")
     const overlay = slot.spec.render(view)
     assert(overlay, "reading overlay not rendered")
+    const scrollContainer = collectType(overlay, "col").find(
+      (node) => node.props.key === "reading-transcript-scroll" && node.props.scrollY === true,
+    )
+    assert(scrollContainer, "transcript scroll container missing")
+    assert(Number(scrollContainer.props.maxH) > 0, "transcript scroll container needs a max height")
+    assert(
+      collectType(scrollContainer, "rich").length > 0,
+      "transcript sentences should live inside the scroll container",
+    )
     const richNodes = collectType(overlay, "rich")
     const richItems = richNodes.flatMap((node) => node.items || [])
     const overlayText = richItems.map((item) => (typeof item === "string" ? item : item && item.text ? item.text : "")).join("")

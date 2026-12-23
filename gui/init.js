@@ -946,7 +946,17 @@ module.exports = plugin.defineWindow((ctx) => {
             closeButton,
           ]),
         ]),
-        ui.col({ gap: 2, w: "full" }, sentenceNodes),
+        ui.col(
+          {
+            key: "reading-transcript-scroll",
+            gap: 2,
+            w: "full",
+            maxH: 420,
+            scrollY: true,
+            pr: 4,
+          },
+          sentenceNodes,
+        ),
         ui.row({ gap: 6, align: "center", wrap: true, w: "full" }, [
           ui.text(t("reading.overlay.speed"), { color: "text-muted", size: 12 }),
           ...speedButtons,

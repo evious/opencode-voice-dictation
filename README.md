@@ -471,6 +471,8 @@ response without modifying or replacing your message:
 
 - The word currently being spoken is highlighted directly in the transcript.
 - Click any word to jump there and continue reading from that word.
+- Long responses scroll inside the transcript area, keeping the header and
+  playback controls visible.
 - The active speed is marked with `✓` (`0,8×`, `1×`, `1,2×`, `1,5×`). Changing
   speed continues from the current word instead of restarting from the top.
 - Use the **pause / resume icon button**, **Center message**, `—` to minimize to
